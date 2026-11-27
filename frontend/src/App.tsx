@@ -17,6 +17,7 @@ import {
   Tag,
   UserCheck
 } from 'lucide-react';
+import KnowledgeGraphViewer, { KnowledgeGraphData } from './components/KnowledgeGraphViewer';
 
 interface BackendHealth {
   status: string;
@@ -71,10 +72,11 @@ export default function App() {
 
   // Input & NLP analysis state
   const [inputText, setInputText] = useState<string>(
-    "Marie Curie discovered radium in 1898. She received the Nobel Prize in Chemistry in 1911."
+    "Marie Curie discovered radium in 1898 in Paris. She received the Nobel Prize in Chemistry in 1911."
   );
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [analyzedClaims, setAnalyzedClaims] = useState<AnalyzedClaim[]>([]);
+  const [claimGraphs, setClaimGraphs] = useState<KnowledgeGraphData[]>([]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,25 +101,43 @@ export default function App() {
     setAnalysisError(null);
 
     try {
-      const res = await fetch('/api/analyze-claims', {
+      // 1. Fetch Analyzed Claims (SRL, Event, Attributes)
+      const resClaims = await fetch('/api/analyze-claims', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: inputText }),
       });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Server error (${res.status})`);
+      if (!resClaims.ok) {
+        const errorData = await resClaims.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Server error (${resClaims.status})`);
       }
 
-      const data: AnalyzedClaim[] = await res.json();
-      setAnalyzedClaims(data);
+      const claimsData: AnalyzedClaim[] = await resClaims.json();
+      setAnalyzedClaims(claimsData);
+
+      // 2. Fetch Knowledge Graphs for all claims
+      const resGraphs = await fetch('/api/build-graphs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: inputText }),
+      });
+
+      if (resGraphs.ok) {
+        const graphsData: KnowledgeGraphData[] = await resGraphs.json();
+        setClaimGraphs(graphsData);
+      }
     } catch (err: any) {
       setAnalysisError(err.message || 'Failed to run NLP analysis');
     } finally {
       setAnalyzing(false);
     }
   };
+
+  const claimTextsMap = analyzedClaims.reduce((acc, curr) => {
+    acc[curr.claim.id] = curr.claim.text;
+    return acc;
+  }, {} as Record<string, string>);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0F19] text-gray-100 font-sans">
@@ -175,8 +195,8 @@ export default function App() {
           {[
             { id: 'dashboard', label: 'Dashboard', icon: Activity },
             { id: 'verify', label: 'Claim Analysis (NLP Core)', icon: ShieldCheck },
+            { id: 'graph', label: 'Knowledge Graph (React Flow)', icon: Network, badge: claimGraphs.length > 0 ? claimGraphs.length : null },
             { id: 'evidence', label: 'Evidence Explorer', icon: Search },
-            { id: 'graph', label: 'Knowledge Graph', icon: Network },
             { id: 'report', label: 'Verification Report', icon: FileCheck2 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -193,6 +213,11 @@ export default function App() {
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
+                {tab.badge && (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-blue-600 text-white font-bold">
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -260,7 +285,7 @@ export default function App() {
                 {[
                   { step: '1. Claim Decomposition', desc: 'Syntax dependency & clause segmentation into atomic claims', status: 'Implemented' },
                   { step: '2. SRL & Event Extraction', desc: 'Extracts Predicate, ARG0, ARG1, ARG2, Time, Loc & Events', status: 'Implemented' },
-                  { step: '3. Claim Knowledge Graph', desc: 'NetworkX directed semantic role graph representation', status: 'Phase 3' },
+                  { step: '3. Claim Knowledge Graph', desc: 'NetworkX directed semantic role graph representation', status: 'Implemented' },
                   { step: '4. Evidence Retrieval & Ranking', desc: 'Tavily web retrieval, TF-IDF and BM25 passage ranking', status: 'Phase 4' },
                   { step: '5. Graph Alignment & Verdict', desc: 'Dual graph alignment with explainable decisions', status: 'Phase 5' },
                 ].map((item, i) => (
@@ -279,20 +304,19 @@ export default function App() {
           </div>
         )}
 
-        {/* Claim Analysis View (Phase 2 Live Workspace) */}
+        {/* Claim Analysis View */}
         {activeTab === 'verify' && (
           <div className="space-y-6">
-            {/* Input Card */}
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-semibold text-white">LLM-Generated Response Input</h3>
                   <p className="text-xs text-gray-400">
-                    Paste raw text. The Phase 2 NLP pipeline decomposes it into atomic factual propositions and extracts semantic roles.
+                    Paste raw text. VeriGraph decomposes it into atomic factual propositions, extracts semantic roles, and builds NetworkX knowledge graphs.
                   </p>
                 </div>
                 <button
-                  onClick={() => setInputText("Albert Einstein published the theory of general relativity in 1915 and won the Nobel Prize in Physics in 1921. Marie Curie was born in Warsaw in 1867.")}
+                  onClick={() => setInputText("Marie Curie discovered radium in 1898 in Paris. She received the Nobel Prize in Chemistry in 1911.")}
                   className="text-xs text-blue-400 hover:text-blue-300 underline"
                 >
                   Load Sample Text
@@ -323,11 +347,11 @@ export default function App() {
                   {analyzing ? (
                     <>
                       <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Decomposing & Extracting...</span>
+                      <span>Decomposing & Constructing Graph...</span>
                     </>
                   ) : (
                     <>
-                      <span>Execute NLP Pipeline</span>
+                      <span>Execute NLP & Graph Pipeline</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -341,8 +365,15 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold text-white flex items-center space-x-2">
                     <Layers className="h-5 w-5 text-blue-400" />
-                    <span>Extracted Atomic Claims & Semantic Frames ({analyzedClaims.length})</span>
+                    <span>Extracted Atomic Claims ({analyzedClaims.length})</span>
                   </h3>
+                  <button
+                    onClick={() => setActiveTab('graph')}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600/30 font-medium flex items-center space-x-1.5 transition-all"
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    <span>View React Flow Knowledge Graph</span>
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4">
@@ -351,7 +382,6 @@ export default function App() {
                       key={item.claim.id} 
                       className="bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-xl p-5 space-y-4 transition-all"
                     >
-                      {/* Claim Header */}
                       <div className="flex items-start justify-between border-b border-gray-800 pb-3">
                         <div className="space-y-1">
                           <div className="flex items-center space-x-2">
@@ -379,9 +409,7 @@ export default function App() {
                         <span className="text-xs text-gray-500 font-mono">Claim #{idx + 1}</span>
                       </div>
 
-                      {/* Semantic Roles Grid */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                        {/* Agent / Predicate / Patient */}
                         <div className="bg-gray-950/80 border border-gray-800/80 rounded-lg p-3 space-y-1.5">
                           <div className="font-semibold text-gray-300 flex items-center space-x-1.5 mb-1">
                             <UserCheck className="h-3.5 w-3.5 text-blue-400" />
@@ -407,7 +435,6 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* Context Attributes */}
                         <div className="bg-gray-950/80 border border-gray-800/80 rounded-lg p-3 space-y-1.5">
                           <div className="font-semibold text-gray-300 flex items-center space-x-1.5 mb-1">
                             <Tag className="h-3.5 w-3.5 text-purple-400" />
@@ -433,7 +460,6 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Event Structure */}
                         <div className="bg-gray-950/80 border border-gray-800/80 rounded-lg p-3 space-y-1.5">
                           <div className="font-semibold text-gray-300 flex items-center space-x-1.5 mb-1">
                             <Cpu className="h-3.5 w-3.5 text-emerald-400" />
@@ -463,15 +489,19 @@ export default function App() {
           </div>
         )}
 
+        {/* Knowledge Graph View (Phase 3 Interactive Canvas) */}
+        {activeTab === 'graph' && (
+          <KnowledgeGraphViewer graphs={claimGraphs} claimTexts={claimTextsMap} />
+        )}
+
         {/* Placeholders for upcoming phases */}
-        {activeTab !== 'dashboard' && activeTab !== 'verify' && (
+        {activeTab !== 'dashboard' && activeTab !== 'verify' && activeTab !== 'graph' && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center space-y-4">
             <div className="h-12 w-12 rounded-full bg-blue-600/10 text-blue-400 flex items-center justify-center mx-auto">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <h3 className="text-lg font-medium text-white">Upcoming Pipeline Phase</h3>
             <p className="text-sm text-gray-400 max-w-md mx-auto">
-              {activeTab === 'graph' && 'Phase 3: Knowledge Graph Construction using NetworkX and React Flow visualization.'}
               {activeTab === 'evidence' && 'Phase 4: Automated Tavily Evidence Retrieval & TF-IDF/BM25 Ranking.'}
               {activeTab === 'report' && 'Phase 5 & 6: Graph Alignment, Verdict Classification, and Explainable Report.'}
             </p>

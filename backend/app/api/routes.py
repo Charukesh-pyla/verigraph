@@ -5,7 +5,8 @@ from app.models.schemas import (
     HealthCheckResponse, 
     VerificationRequest, 
     AnalyzedClaim, 
-    AtomicClaim
+    AtomicClaim,
+    KnowledgeGraphData
 )
 from app.config import settings
 from app.services.preprocessing import get_nlp
@@ -13,14 +14,16 @@ from app.services.claim_decomposer import ClaimDecomposer
 from app.services.srl_service import SRLService
 from app.services.attribute_extractor import AttributeExtractor
 from app.services.event_extractor import EventExtractor
+from app.services.graph_builder import ClaimGraphBuilder
 
 router = APIRouter()
 
-# Initialize NLP singletons for request handling
+# Initialize NLP and Graph singletons for request handling
 decomposer = ClaimDecomposer()
 srl_service = SRLService()
 attr_extractor = AttributeExtractor()
 event_extractor = EventExtractor()
+graph_builder = ClaimGraphBuilder()
 
 
 @router.get("/health", response_model=HealthCheckResponse)
@@ -67,3 +70,14 @@ def analyze_claims(request: VerificationRequest):
         )
 
     return analyzed
+
+
+@router.post("/build-graphs", response_model=List[KnowledgeGraphData])
+def build_claim_graphs(request: VerificationRequest):
+    """Decompose text, extract semantic roles, and construct Knowledge Graphs for all claims."""
+    analyzed_list = analyze_claims(request)
+    graphs: List[KnowledgeGraphData] = []
+    for analyzed in analyzed_list:
+        kg = graph_builder.build_claim_graph(analyzed)
+        graphs.append(kg)
+    return graphs

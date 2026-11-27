@@ -57,3 +57,49 @@ class AnalyzedClaim(BaseModel):
     semantic_roles: SemanticRoles
     event: ExtractedEvent
     attributes: ExtractedAttributes
+
+
+# -------------------------------------------------------------
+# Knowledge Graph Schemas (Phase 3)
+# -------------------------------------------------------------
+
+class GraphNode(BaseModel):
+    id: str = Field(..., description="Unique node identifier in the Knowledge Graph.")
+    label: str = Field(..., description="Human-readable display text.")
+    node_type: str = Field(..., description="Top-level type: 'ENTITY', 'EVENT', or 'ATTRIBUTE'.")
+    sub_type: Optional[str] = Field(None, description="Subcategory: e.g. 'PERSON', 'Discovery', 'TIME', 'LOCATION'.")
+    properties: Dict[str, Any] = Field(default_factory=dict, description="Associated semantic properties.")
+
+
+class GraphEdge(BaseModel):
+    id: str = Field(..., description="Unique edge identifier.")
+    source: str = Field(..., description="Source node id.")
+    target: str = Field(..., description="Target node id.")
+    relation: str = Field(..., description="Semantic relation type, e.g., 'AGENT', 'THEME', 'TIME'.")
+    properties: Dict[str, Any] = Field(default_factory=dict, description="Associated edge metadata.")
+
+
+class ReactFlowNode(BaseModel):
+    id: str
+    type: str = "default"
+    data: Dict[str, Any]
+    position: Dict[str, float]
+    style: Optional[Dict[str, Any]] = None
+
+
+class ReactFlowEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    label: str
+    animated: bool = False
+    style: Optional[Dict[str, Any]] = None
+
+
+class KnowledgeGraphData(BaseModel):
+    claim_id: str = Field(..., description="ID of the originating claim.")
+    graph_type: str = Field("CLAIM", description="Type of graph: 'CLAIM' or 'EVIDENCE'.")
+    nodes: List[GraphNode] = Field(default_factory=list)
+    edges: List[GraphEdge] = Field(default_factory=list)
+    react_flow: Dict[str, Any] = Field(default_factory=dict, description="Nodes and edges formatted for React Flow.")
+    summary: Dict[str, Any] = Field(default_factory=dict, description="Summary statistics (node counts, edge counts).")
