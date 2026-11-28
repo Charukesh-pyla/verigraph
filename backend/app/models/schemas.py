@@ -103,3 +103,40 @@ class KnowledgeGraphData(BaseModel):
     edges: List[GraphEdge] = Field(default_factory=list)
     react_flow: Dict[str, Any] = Field(default_factory=dict, description="Nodes and edges formatted for React Flow.")
     summary: Dict[str, Any] = Field(default_factory=dict, description="Summary statistics (node counts, edge counts).")
+
+
+# -------------------------------------------------------------
+# Evidence Retrieval & Ranking Schemas (Phase 4)
+# -------------------------------------------------------------
+
+class EvidenceSource(BaseModel):
+    title: str = Field(..., description="Title of the retrieved web page.")
+    url: str = Field(..., description="Canonical URL of the source.")
+    snippet: str = Field("", description="Search snippet or summary returned by Tavily.")
+    raw_content: Optional[str] = Field(None, description="Full or extracted article text.")
+
+
+class EvidencePassage(BaseModel):
+    id: str = Field(..., description="Unique passage identifier, e.g., pass_1")
+    text: str = Field(..., description="Extracted paragraph or passage text.")
+    source_url: str = Field(..., description="Source URL reference.")
+    source_title: str = Field(..., description="Source page title.")
+    word_count: int = Field(0, description="Word count of this passage.")
+
+
+class RankedEvidencePassage(BaseModel):
+    passage: EvidencePassage
+    tfidf_score: float = Field(..., description="TF-IDF cosine similarity score against claim.")
+    bm25_score: float = Field(..., description="BM25 probabilistic relevance score against claim.")
+    combined_score: float = Field(..., description="Normalized weighted relevance score.")
+    rank: int = Field(1, description="Rank position (1-based).")
+
+
+class ClaimEvidenceResult(BaseModel):
+    claim_id: str
+    claim_text: str
+    search_query: str
+    sources_count: int
+    sources: List[EvidenceSource] = Field(default_factory=list)
+    passages_count: int
+    ranked_passages: List[RankedEvidencePassage] = Field(default_factory=list)

@@ -7,7 +7,6 @@ import {
   FileCheck2, 
   AlertTriangle, 
   CheckCircle2, 
-  HelpCircle,
   Database,
   Cpu,
   Layers,
@@ -18,6 +17,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import KnowledgeGraphViewer, { KnowledgeGraphData } from './components/KnowledgeGraphViewer';
+import EvidenceExplorer, { ClaimEvidenceResult } from './components/EvidenceExplorer';
 
 interface BackendHealth {
   status: string;
@@ -70,13 +70,14 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'verify' | 'evidence' | 'graph' | 'report'>('dashboard');
 
-  // Input & NLP analysis state
+  // Input & Pipeline state
   const [inputText, setInputText] = useState<string>(
     "Marie Curie discovered radium in 1898 in Paris. She received the Nobel Prize in Chemistry in 1911."
   );
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [analyzedClaims, setAnalyzedClaims] = useState<AnalyzedClaim[]>([]);
   const [claimGraphs, setClaimGraphs] = useState<KnowledgeGraphData[]>([]);
+  const [evidenceResults, setEvidenceResults] = useState<ClaimEvidenceResult[]>([]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -127,8 +128,21 @@ export default function App() {
         const graphsData: KnowledgeGraphData[] = await resGraphs.json();
         setClaimGraphs(graphsData);
       }
+
+      // 3. Fetch Evidence Retrieval & Dual Ranking
+      const resEvidence = await fetch('/api/retrieve-evidence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: inputText }),
+      });
+
+      if (resEvidence.ok) {
+        const evidenceData: ClaimEvidenceResult[] = await resEvidence.json();
+        setEvidenceResults(evidenceData);
+      }
+
     } catch (err: any) {
-      setAnalysisError(err.message || 'Failed to run NLP analysis');
+      setAnalysisError(err.message || 'Failed to run verification pipeline');
     } finally {
       setAnalyzing(false);
     }
@@ -138,6 +152,8 @@ export default function App() {
     acc[curr.claim.id] = curr.claim.text;
     return acc;
   }, {} as Record<string, string>);
+
+  const isTavilyReady = health?.services?.tavily_configured === 'yes';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0F19] text-gray-100 font-sans">
@@ -158,8 +174,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Backend Status Badge */}
-        <div className="flex items-center space-x-4">
+        {/* Backend & Tavily Status Badges */}
+        <div className="flex items-center space-x-3">
           <div className="flex items-center space-x-2 text-xs bg-gray-900 border border-gray-800 px-3 py-1.5 rounded-full">
             <span className="relative flex h-2 w-2">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
@@ -177,6 +193,9 @@ export default function App() {
                 NLP Ready
               </span>
             )}
+            <span className="border-l border-gray-700 pl-2 font-mono text-[11px] text-gray-400">
+              Tavily: {isTavilyReady ? <span className="text-emerald-400">Connected</span> : <span className="text-amber-400">Key Needed</span>}
+            </span>
           </div>
         </div>
       </header>
@@ -195,8 +214,8 @@ export default function App() {
           {[
             { id: 'dashboard', label: 'Dashboard', icon: Activity },
             { id: 'verify', label: 'Claim Analysis (NLP Core)', icon: ShieldCheck },
-            { id: 'graph', label: 'Knowledge Graph (React Flow)', icon: Network, badge: claimGraphs.length > 0 ? claimGraphs.length : null },
-            { id: 'evidence', label: 'Evidence Explorer', icon: Search },
+            { id: 'graph', label: 'Knowledge Graph (NetworkX)', icon: Network, badge: claimGraphs.length > 0 ? claimGraphs.length : null },
+            { id: 'evidence', label: 'Evidence Explorer (TF-IDF & BM25)', icon: Search, badge: evidenceResults.length > 0 ? evidenceResults.reduce((a, c) => a + c.ranked_passages.length, 0) : null },
             { id: 'report', label: 'Verification Report', icon: FileCheck2 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -213,7 +232,7 @@ export default function App() {
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
-                {tab.badge && (
+                {tab.badge !== null && tab.badge !== undefined && (
                   <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-blue-600 text-white font-bold">
                     {tab.badge}
                   </span>
@@ -239,11 +258,11 @@ export default function App() {
               <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
                   <div className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-1 flex items-center justify-between">
-                    <span>Total Claims Verified</span>
+                    <span>Total Claims Extracted</span>
                     <Database className="h-4 w-4 text-blue-400" />
                   </div>
                   <div className="text-2xl font-bold text-white font-mono">{analyzedClaims.length}</div>
-                  <div className="text-xs text-gray-500 mt-1">Extracted in current session</div>
+                  <div className="text-xs text-gray-500 mt-1">Ready for verification</div>
                 </div>
 
                 <div className="bg-gray-800/50 border border-emerald-900/30 rounded-lg p-4">
@@ -266,11 +285,13 @@ export default function App() {
 
                 <div className="bg-gray-800/50 border border-amber-900/30 rounded-lg p-4">
                   <div className="text-amber-400 text-xs font-medium uppercase tracking-wider mb-1 flex items-center justify-between">
-                    <span>Insufficient Evidence</span>
-                    <HelpCircle className="h-4 w-4 text-amber-400" />
+                    <span>Evidence Passages Ranked</span>
+                    <Search className="h-4 w-4 text-amber-400" />
                   </div>
-                  <div className="text-2xl font-bold text-amber-400 font-mono">0</div>
-                  <div className="text-xs text-gray-500 mt-1">Phase 5 classification</div>
+                  <div className="text-2xl font-bold text-amber-400 font-mono">
+                    {evidenceResults.reduce((a, c) => a + c.ranked_passages.length, 0)}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">Via TF-IDF & BM25</div>
                 </div>
               </div>
             </div>
@@ -286,7 +307,7 @@ export default function App() {
                   { step: '1. Claim Decomposition', desc: 'Syntax dependency & clause segmentation into atomic claims', status: 'Implemented' },
                   { step: '2. SRL & Event Extraction', desc: 'Extracts Predicate, ARG0, ARG1, ARG2, Time, Loc & Events', status: 'Implemented' },
                   { step: '3. Claim Knowledge Graph', desc: 'NetworkX directed semantic role graph representation', status: 'Implemented' },
-                  { step: '4. Evidence Retrieval & Ranking', desc: 'Tavily web retrieval, TF-IDF and BM25 passage ranking', status: 'Phase 4' },
+                  { step: '4. Evidence Retrieval & Ranking', desc: 'Tavily web retrieval, TF-IDF and BM25 passage ranking', status: 'Implemented' },
                   { step: '5. Graph Alignment & Verdict', desc: 'Dual graph alignment with explainable decisions', status: 'Phase 5' },
                 ].map((item, i) => (
                   <div key={i} className="bg-gray-800/40 border border-gray-700/40 rounded-lg p-3 relative">
@@ -312,7 +333,7 @@ export default function App() {
                 <div>
                   <h3 className="text-base font-semibold text-white">LLM-Generated Response Input</h3>
                   <p className="text-xs text-gray-400">
-                    Paste raw text. VeriGraph decomposes it into atomic factual propositions, extracts semantic roles, and builds NetworkX knowledge graphs.
+                    Paste raw text. VeriGraph decomposes it into atomic factual propositions, extracts semantic roles, constructs knowledge graphs, and retrieves external evidence.
                   </p>
                 </div>
                 <button
@@ -347,11 +368,11 @@ export default function App() {
                   {analyzing ? (
                     <>
                       <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Decomposing & Constructing Graph...</span>
+                      <span>Processing Full Verification Pipeline...</span>
                     </>
                   ) : (
                     <>
-                      <span>Execute NLP & Graph Pipeline</span>
+                      <span>Execute Pipeline (NLP, Graph & Evidence)</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -367,13 +388,22 @@ export default function App() {
                     <Layers className="h-5 w-5 text-blue-400" />
                     <span>Extracted Atomic Claims ({analyzedClaims.length})</span>
                   </h3>
-                  <button
-                    onClick={() => setActiveTab('graph')}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600/30 font-medium flex items-center space-x-1.5 transition-all"
-                  >
-                    <Network className="h-3.5 w-3.5" />
-                    <span>View React Flow Knowledge Graph</span>
-                  </button>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => setActiveTab('graph')}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600/30 font-medium flex items-center space-x-1.5 transition-all"
+                    >
+                      <Network className="h-3.5 w-3.5" />
+                      <span>View Knowledge Graph</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('evidence')}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/30 font-medium flex items-center space-x-1.5 transition-all"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                      <span>View Evidence & Rankings</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4">
@@ -489,21 +519,28 @@ export default function App() {
           </div>
         )}
 
-        {/* Knowledge Graph View (Phase 3 Interactive Canvas) */}
+        {/* Knowledge Graph View (Phase 3) */}
         {activeTab === 'graph' && (
           <KnowledgeGraphViewer graphs={claimGraphs} claimTexts={claimTextsMap} />
         )}
 
+        {/* Evidence Explorer View (Phase 4) */}
+        {activeTab === 'evidence' && (
+          <EvidenceExplorer 
+            evidenceResults={evidenceResults} 
+            tavilyConfigured={isTavilyReady} 
+          />
+        )}
+
         {/* Placeholders for upcoming phases */}
-        {activeTab !== 'dashboard' && activeTab !== 'verify' && activeTab !== 'graph' && (
+        {activeTab === 'report' && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center space-y-4">
             <div className="h-12 w-12 rounded-full bg-blue-600/10 text-blue-400 flex items-center justify-center mx-auto">
-              <ShieldCheck className="h-6 w-6" />
+              <FileCheck2 className="h-6 w-6" />
             </div>
-            <h3 className="text-lg font-medium text-white">Upcoming Pipeline Phase</h3>
+            <h3 className="text-lg font-medium text-white">Verification Engine & Final Report</h3>
             <p className="text-sm text-gray-400 max-w-md mx-auto">
-              {activeTab === 'evidence' && 'Phase 4: Automated Tavily Evidence Retrieval & TF-IDF/BM25 Ranking.'}
-              {activeTab === 'report' && 'Phase 5 & 6: Graph Alignment, Verdict Classification, and Explainable Report.'}
+              Upcoming Phase 5 & 6: Graph Alignment, Verdict Classification (SUPPORTED, CONTRADICTED, INSUFFICIENT EVIDENCE), and Explainable Verification Report.
             </p>
           </div>
         )}

@@ -1,7 +1,7 @@
-"""Tests for API routes including /api/analyze-claims and /api/build-graphs."""
+"""Tests for API routes including /api/analyze-claims, /api/build-graphs, and /api/retrieve-evidence."""
 import unittest
-from app.api.routes import analyze_claims, build_claim_graphs
-from app.models.schemas import VerificationRequest, AnalyzedClaim, KnowledgeGraphData
+from app.api.routes import analyze_claims, build_claim_graphs, retrieve_evidence
+from app.models.schemas import VerificationRequest, AnalyzedClaim, KnowledgeGraphData, ClaimEvidenceResult
 
 
 class TestAPIRoutes(unittest.TestCase):
@@ -34,6 +34,16 @@ class TestAPIRoutes(unittest.TestCase):
         self.assertGreaterEqual(len(kg.edges), 3)
         self.assertIn("nodes", kg.react_flow)
         self.assertIn("edges", kg.react_flow)
+
+    def test_retrieve_evidence_endpoint(self):
+        req = VerificationRequest(text="Marie Curie discovered radium in 1898.")
+        results = retrieve_evidence(req)
+        self.assertEqual(len(results), 1)
+        res = results[0]
+        self.assertEqual(res.claim_id, "claim_1")
+        self.assertIn("Marie Curie", res.search_query)
+        self.assertIn("discovered", res.search_query)
+        self.assertIn("radium", res.search_query)
 
 
 if __name__ == "__main__":
