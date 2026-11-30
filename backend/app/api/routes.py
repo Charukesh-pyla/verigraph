@@ -9,7 +9,10 @@ from app.models.schemas import (
     ClaimEvidenceResult,
     EvidenceSource,
     EvidencePassage,
-    RankedEvidencePassage
+    RankedEvidencePassage,
+    ClaimVerificationResult,
+    FullVerificationResponse,
+    VerificationVerdict,
 )
 from app.config import settings
 from app.services.preprocessing import get_nlp
@@ -21,6 +24,7 @@ from app.services.graph_builder import ClaimGraphBuilder
 from app.services.tavily_service import TavilyService
 from app.services.webpage_extractor import WebpageExtractor
 from app.services.passage_ranker import PassageRanker
+from app.services.verification_engine import VerificationEngine
 
 router = APIRouter()
 
@@ -33,6 +37,7 @@ graph_builder = ClaimGraphBuilder()
 tavily_service = TavilyService()
 web_extractor = WebpageExtractor()
 passage_ranker = PassageRanker()
+verification_engine = VerificationEngine(graph_builder=graph_builder)
 
 
 @router.get("/health", response_model=HealthCheckResponse)
@@ -133,3 +138,74 @@ def retrieve_evidence(request: VerificationRequest):
         )
 
     return evidence_results
+
+
+@router.post("/verify", response_model=FullVerificationResponse)
+def verify_text(request: VerificationRequest):
+    """
+    End-to-end factual verification pipeline:
+    1. Atomic Claim Decomposition
+    2. PropBank Semantic Role Labeling, Event & Attribute Extraction
+    3. Claim Knowledge Graph Construction
+    4. Tavily External Search & Webpage Extraction
+    5. Dual Relevance Ranking (TF-IDF + BM25)
+    6. Evidence Semantic Processing & Evidence Knowledge Graph Construction
+    7. Multi-level Graph Alignment & Conflict Detection
+    8. Deterministic Decision Engine & Explainable Verification Reporting
+    """
+    analyzed_claims = analyze_claims(request)
+    results: List[ClaimVerificationResult] = []
+
+    for analyzed in analyzed_claims:
+        claim = analyzed.claim
+        roles = analyzed.semantic_roles
+        attrs = analyzed.attributes
+
+        # Build Claim Knowledge Graph
+        claim_graph = graph_builder.build_claim_graph(analyzed)
+
+        # Retrieve External Evidence via Tavily
+        search_query = tavily_service.generate_search_query(claim.text, roles, attrs)
+        sources = tavily_service.search(search_query, max_results=4)
+
+        all_passages: List[EvidencePassage] = []
+        passage_counter = 1
+        for source in sources:
+            passages = web_extractor.segment_passages(source, claim.id, start_counter=passage_counter)
+            all_passages.extend(passages)
+            passage_counter += len(passages)
+
+        ranked_passages = passage_ranker.rank_passages(claim.text, all_passages, top_k=5)
+
+        evidence_result = ClaimEvidenceResult(
+            claim_id=claim.id,
+            claim_text=claim.text,
+            search_query=search_query,
+            sources_count=len(sources),
+            sources=sources,
+            passages_count=len(all_passages),
+            ranked_passages=ranked_passages,
+        )
+
+        # Verification through Evidence KG & Graph Alignment
+        verification_result = verification_engine.verify_claim(
+            claim=analyzed,
+            evidence=evidence_result,
+            claim_graph=claim_graph,
+        )
+        results.append(verification_result)
+
+    # Compute aggregate counts
+    supported_cnt = sum(1 for r in results if r.verdict == VerificationVerdict.SUPPORTED)
+    contradicted_cnt = sum(1 for r in results if r.verdict == VerificationVerdict.CONTRADICTED)
+    insufficient_cnt = sum(1 for r in results if r.verdict == VerificationVerdict.INSUFFICIENT_EVIDENCE)
+
+    return FullVerificationResponse(
+        original_text=request.text,
+        total_claims=len(results),
+        supported_count=supported_cnt,
+        contradicted_count=contradicted_cnt,
+        insufficient_evidence_count=insufficient_cnt,
+        results=results,
+        analyzed_claims=analyzed_claims,
+    )

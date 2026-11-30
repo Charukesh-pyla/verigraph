@@ -20,6 +20,10 @@ class ClaimGraphBuilder:
 
     def build_claim_graph(self, analyzed: AnalyzedClaim) -> KnowledgeGraphData:
         """Construct a NetworkX directed graph from an AnalyzedClaim and serialize it."""
+        return self.build_graph(analyzed, graph_type="CLAIM")
+
+    def build_graph(self, analyzed: AnalyzedClaim, graph_type: str = "CLAIM") -> KnowledgeGraphData:
+        """Construct a NetworkX directed graph from an AnalyzedClaim (or Evidence) and serialize it."""
         claim = analyzed.claim
         roles = analyzed.semantic_roles
         event = analyzed.event
@@ -31,10 +35,11 @@ class ClaimGraphBuilder:
             claim_text=claim.text,
             event_type=event.event_type,
             polarity=attrs.polarity,
-            graph_type="CLAIM"
+            graph_type=graph_type
         )
 
-        claim_slug = re.sub(r"[^\w]", "_", claim.id).lower()
+        prefix = "ev_" if graph_type == "EVIDENCE" else ""
+        claim_slug = prefix + re.sub(r"[^\w]", "_", claim.id).lower()
 
         # 2. Add Central Event Node
         event_node_id = f"event_{claim_slug}_{self._slugify(event.event_type)}"
@@ -54,7 +59,7 @@ class ClaimGraphBuilder:
         # 3. Add Core Role Nodes and Edges
         # Agent (ARG0)
         if roles.agent:
-            agent_id = f"entity_{self._slugify(roles.agent)}"
+            agent_id = f"{prefix}entity_{self._slugify(roles.agent)}"
             G.add_node(
                 agent_id,
                 label=roles.agent,
@@ -66,7 +71,7 @@ class ClaimGraphBuilder:
 
         # Patient / Theme (ARG1)
         if roles.patient:
-            patient_id = f"entity_{self._slugify(roles.patient)}"
+            patient_id = f"{prefix}entity_{self._slugify(roles.patient)}"
             G.add_node(
                 patient_id,
                 label=roles.patient,
@@ -78,7 +83,7 @@ class ClaimGraphBuilder:
 
         # Recipient (ARG2)
         if roles.recipient:
-            recip_id = f"entity_{self._slugify(roles.recipient)}"
+            recip_id = f"{prefix}entity_{self._slugify(roles.recipient)}"
             G.add_node(
                 recip_id,
                 label=roles.recipient,
@@ -129,7 +134,7 @@ class ClaimGraphBuilder:
                 G.add_edge(event_node_id, num_id, relation="QUANTITY", id=f"e_{event_node_id}_{num_id}")
 
         # 5. Serialize to KnowledgeGraphData & React Flow Format
-        return self.serialize_graph(G, claim.id, "CLAIM")
+        return self.serialize_graph(G, claim.id, graph_type)
 
     def serialize_graph(self, G: nx.DiGraph, claim_id: str, graph_type: str = "CLAIM") -> KnowledgeGraphData:
         """Convert a NetworkX graph into serializable KnowledgeGraphData with React Flow layout."""
@@ -187,7 +192,7 @@ class ClaimGraphBuilder:
             )
 
             # Styling for React Flow based on node category
-            bg_color, border_color, text_color = self._get_node_colors(node_type, sub_type)
+            bg_color, border_color, text_color = self._get_node_colors(node_type, sub_type, graph_type)
             rf_nodes.append({
                 "id": node_id,
                 "data": {
@@ -283,8 +288,21 @@ class ClaimGraphBuilder:
         cleaned = re.sub(r"[^\w\s]", "", str(text)).strip().lower()
         return re.sub(r"\s+", "_", cleaned)[:30]
 
-    def _get_node_colors(self, node_type: str, sub_type: str) -> tuple:
+    def _get_node_colors(self, node_type: str, sub_type: str, graph_type: str = "CLAIM") -> tuple:
         """Return (background, border, text) colors for dark theme node styling."""
+        if graph_type == "EVIDENCE":
+            if node_type == "EVENT":
+                return ("#064E3B", "#10B981", "#A7F3D0")  # Emerald / Mint
+            elif node_type == "ENTITY":
+                return ("#164E63", "#06B6D4", "#A5F3FC")  # Cyan / Teal
+            elif node_type == "ATTRIBUTE":
+                if sub_type == "TIME":
+                    return ("#312E81", "#818CF8", "#E0E7FF")  # Indigo
+                elif sub_type == "LOCATION":
+                    return ("#4C1D95", "#A855F7", "#F3E8FF")  # Purple
+                return ("#1F2937", "#6B7280", "#E5E7EB")
+            return ("#111827", "#374151", "#D1D5DB")
+
         if node_type == "EVENT":
             return ("#1E1B4B", "#6366F1", "#A5B4FC")  # Indigo/Purple
         elif node_type == "ENTITY":

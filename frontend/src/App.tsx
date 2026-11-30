@@ -14,10 +14,11 @@ import {
   Clock,
   MapPin,
   Tag,
-  UserCheck
+  Sparkles
 } from 'lucide-react';
 import KnowledgeGraphViewer, { KnowledgeGraphData } from './components/KnowledgeGraphViewer';
 import EvidenceExplorer, { ClaimEvidenceResult } from './components/EvidenceExplorer';
+import VerificationReportView, { FullVerificationResponse } from './components/VerificationReportView';
 
 interface BackendHealth {
   status: string;
@@ -78,6 +79,7 @@ export default function App() {
   const [analyzedClaims, setAnalyzedClaims] = useState<AnalyzedClaim[]>([]);
   const [claimGraphs, setClaimGraphs] = useState<KnowledgeGraphData[]>([]);
   const [evidenceResults, setEvidenceResults] = useState<ClaimEvidenceResult[]>([]);
+  const [verificationReport, setVerificationReport] = useState<FullVerificationResponse | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -102,44 +104,42 @@ export default function App() {
     setAnalysisError(null);
 
     try {
-      // 1. Fetch Analyzed Claims (SRL, Event, Attributes)
-      const resClaims = await fetch('/api/analyze-claims', {
+      // 1. Fetch Full Verification Pipeline
+      const resVerify = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: inputText }),
       });
 
-      if (!resClaims.ok) {
-        const errorData = await resClaims.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Server error (${resClaims.status})`);
+      if (!resVerify.ok) {
+        const errorData = await resVerify.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Server error (${resVerify.status})`);
       }
 
-      const claimsData: AnalyzedClaim[] = await resClaims.json();
-      setAnalyzedClaims(claimsData);
-
-      // 2. Fetch Knowledge Graphs for all claims
-      const resGraphs = await fetch('/api/build-graphs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: inputText }),
-      });
-
-      if (resGraphs.ok) {
-        const graphsData: KnowledgeGraphData[] = await resGraphs.json();
-        setClaimGraphs(graphsData);
+      const verifyData: FullVerificationResponse = await resVerify.json();
+      setVerificationReport(verifyData);
+      
+      // Update pipeline slices
+      if (verifyData.analyzed_claims && verifyData.analyzed_claims.length > 0) {
+        setAnalyzedClaims(verifyData.analyzed_claims as any);
       }
+      setClaimGraphs(verifyData.results.map((r) => r.claim_graph));
 
-      // 3. Fetch Evidence Retrieval & Dual Ranking
-      const resEvidence = await fetch('/api/retrieve-evidence', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: inputText }),
-      });
-
-      if (resEvidence.ok) {
-        const evidenceData: ClaimEvidenceResult[] = await resEvidence.json();
-        setEvidenceResults(evidenceData);
-      }
+      // Build evidence explorer items from top evidence
+      const evList: ClaimEvidenceResult[] = verifyData.results.map((r) => ({
+        claim_id: r.claim_id,
+        claim_text: r.claim_text,
+        search_query: r.claim_text,
+        sources_count: r.source_url ? 1 : 0,
+        sources: r.source_url ? [{
+          title: r.source_title || 'Authoritative Source',
+          url: r.source_url,
+          snippet: r.top_evidence?.passage.text || '',
+        }] : [],
+        passages_count: r.top_evidence ? 1 : 0,
+        ranked_passages: r.top_evidence ? [r.top_evidence] : [],
+      }));
+      setEvidenceResults(evList);
 
     } catch (err: any) {
       setAnalysisError(err.message || 'Failed to run verification pipeline');
@@ -210,13 +210,13 @@ export default function App() {
         )}
 
         {/* Navigation Tabs */}
-        <nav className="flex space-x-2 border-b border-gray-800 pb-3">
+        <nav className="flex space-x-2 border-b border-gray-800 pb-3 overflow-x-auto">
           {[
             { id: 'dashboard', label: 'Dashboard', icon: Activity },
-            { id: 'verify', label: 'Claim Analysis (NLP Core)', icon: ShieldCheck },
+            { id: 'verify', label: 'Claim Analysis (NLP Core)', icon: ShieldCheck, badge: analyzedClaims.length > 0 ? analyzedClaims.length : null },
             { id: 'graph', label: 'Knowledge Graph (NetworkX)', icon: Network, badge: claimGraphs.length > 0 ? claimGraphs.length : null },
             { id: 'evidence', label: 'Evidence Explorer (TF-IDF & BM25)', icon: Search, badge: evidenceResults.length > 0 ? evidenceResults.reduce((a, c) => a + c.ranked_passages.length, 0) : null },
-            { id: 'report', label: 'Verification Report', icon: FileCheck2 },
+            { id: 'report', label: 'Verification Report', icon: FileCheck2, badge: verificationReport ? verificationReport.total_claims : null },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -224,7 +224,7 @@ export default function App() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-blue-600/10 text-blue-400 border border-blue-500/20 shadow-sm'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/40'
@@ -258,11 +258,13 @@ export default function App() {
               <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
                   <div className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-1 flex items-center justify-between">
-                    <span>Total Claims Extracted</span>
+                    <span>Total Claims</span>
                     <Database className="h-4 w-4 text-blue-400" />
                   </div>
-                  <div className="text-2xl font-bold text-white font-mono">{analyzedClaims.length}</div>
-                  <div className="text-xs text-gray-500 mt-1">Ready for verification</div>
+                  <div className="text-2xl font-bold text-white font-mono">
+                    {verificationReport ? verificationReport.total_claims : analyzedClaims.length}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">Extracted propositions</div>
                 </div>
 
                 <div className="bg-gray-800/50 border border-emerald-900/30 rounded-lg p-4">
@@ -270,8 +272,10 @@ export default function App() {
                     <span>Supported</span>
                     <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                   </div>
-                  <div className="text-2xl font-bold text-emerald-400 font-mono">0</div>
-                  <div className="text-xs text-gray-500 mt-1">Phase 5 classification</div>
+                  <div className="text-2xl font-bold text-emerald-400 font-mono">
+                    {verificationReport ? verificationReport.supported_count : 0}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">Corroborated by evidence</div>
                 </div>
 
                 <div className="bg-gray-800/50 border border-red-900/30 rounded-lg p-4">
@@ -279,69 +283,82 @@ export default function App() {
                     <span>Contradicted</span>
                     <AlertTriangle className="h-4 w-4 text-red-400" />
                   </div>
-                  <div className="text-2xl font-bold text-red-400 font-mono">0</div>
-                  <div className="text-xs text-gray-500 mt-1">Phase 5 classification</div>
+                  <div className="text-2xl font-bold text-red-400 font-mono">
+                    {verificationReport ? verificationReport.contradicted_count : 0}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">Factual conflicts identified</div>
                 </div>
 
                 <div className="bg-gray-800/50 border border-amber-900/30 rounded-lg p-4">
                   <div className="text-amber-400 text-xs font-medium uppercase tracking-wider mb-1 flex items-center justify-between">
-                    <span>Evidence Passages Ranked</span>
+                    <span>Evidence Passages</span>
                     <Search className="h-4 w-4 text-amber-400" />
                   </div>
                   <div className="text-2xl font-bold text-amber-400 font-mono">
                     {evidenceResults.reduce((a, c) => a + c.ranked_passages.length, 0)}
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">Via TF-IDF & BM25</div>
+                  <div className="text-xs text-gray-500 mt-1">Dual Ranked (TF-IDF & BM25)</div>
                 </div>
               </div>
             </div>
 
-            {/* Pipeline Architecture Guide */}
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-              <h3 className="text-base font-semibold text-white mb-4 flex items-center space-x-2">
-                <Cpu className="h-5 w-5 text-blue-400" />
-                <span>Verification Pipeline Architecture</span>
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
-                {[
-                  { step: '1. Claim Decomposition', desc: 'Syntax dependency & clause segmentation into atomic claims', status: 'Implemented' },
-                  { step: '2. SRL & Event Extraction', desc: 'Extracts Predicate, ARG0, ARG1, ARG2, Time, Loc & Events', status: 'Implemented' },
-                  { step: '3. Claim Knowledge Graph', desc: 'NetworkX directed semantic role graph representation', status: 'Implemented' },
-                  { step: '4. Evidence Retrieval & Ranking', desc: 'Tavily web retrieval, TF-IDF and BM25 passage ranking', status: 'Implemented' },
-                  { step: '5. Graph Alignment & Verdict', desc: 'Dual graph alignment with explainable decisions', status: 'Phase 5' },
-                ].map((item, i) => (
-                  <div key={i} className="bg-gray-800/40 border border-gray-700/40 rounded-lg p-3 relative">
-                    <div className="font-semibold text-blue-400 mb-1">{item.step}</div>
-                    <div className="text-gray-400 leading-relaxed">{item.desc}</div>
-                    <span className={`inline-block mt-2 text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                      item.status === 'Implemented' ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/60' : 'bg-gray-800 text-gray-400'
-                    }`}>
-                      {item.status}
-                    </span>
-                  </div>
-                ))}
+            {/* Quick Action Banner */}
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-semibold text-white flex items-center space-x-2">
+                  <Sparkles className="h-4 w-4 text-blue-400" />
+                  <span>Start Factual Verification</span>
+                </h3>
+                <p className="text-xs text-gray-400 mt-1">
+                  Run the pipeline on your text to generate NLP frames, knowledge graphs, and verification verdicts.
+                </p>
               </div>
+              <button
+                onClick={() => setActiveTab('verify')}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg flex items-center space-x-2 transition shadow"
+              >
+                <span>Open Verification Studio</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
         )}
 
-        {/* Claim Analysis View */}
+        {/* Claim Analysis & Verification Studio Tab */}
         {activeTab === 'verify' && (
           <div className="space-y-6">
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-white">LLM-Generated Response Input</h3>
                   <p className="text-xs text-gray-400">
                     Paste raw text. VeriGraph decomposes it into atomic factual propositions, extracts semantic roles, constructs knowledge graphs, and retrieves external evidence.
                   </p>
                 </div>
-                <button
-                  onClick={() => setInputText("Marie Curie discovered radium in 1898 in Paris. She received the Nobel Prize in Chemistry in 1911.")}
-                  className="text-xs text-blue-400 hover:text-blue-300 underline"
-                >
-                  Load Sample Text
-                </button>
+                {/* Sample selector buttons */}
+                <div className="flex items-center space-x-2 text-xs">
+                  <span className="text-gray-500">Presets:</span>
+                  <button
+                    onClick={() => setInputText("Marie Curie discovered radium in 1898 in Paris. She received the Nobel Prize in Chemistry in 1911.")}
+                    className="text-xs text-blue-400 hover:text-blue-300 underline font-medium"
+                  >
+                    Supported
+                  </button>
+                  <span className="text-gray-600">|</span>
+                  <button
+                    onClick={() => setInputText("Marie Curie discovered radium in 1903 in London.")}
+                    className="text-xs text-red-400 hover:text-red-300 underline font-medium"
+                  >
+                    Contradicted
+                  </button>
+                  <span className="text-gray-600">|</span>
+                  <button
+                    onClick={() => setInputText("Neil Armstrong walked on the Moon in 1969 during Apollo 11.")}
+                    className="text-xs text-emerald-400 hover:text-emerald-300 underline font-medium"
+                  >
+                    Apollo 11
+                  </button>
+                </div>
               </div>
 
               <textarea
@@ -363,16 +380,16 @@ export default function App() {
                 <button
                   onClick={handleRunAnalysis}
                   disabled={analyzing || !inputText.trim()}
-                  className="bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900 text-white px-5 py-2 rounded-lg text-sm font-medium flex items-center space-x-2 transition-all shadow-md"
+                  className="bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900 text-white px-5 py-2.5 rounded-lg text-sm font-medium flex items-center space-x-2 transition-all shadow-md"
                 >
                   {analyzing ? (
                     <>
                       <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Processing Full Verification Pipeline...</span>
+                      <span>Running Verification Pipeline (NLP, KG & Evidence)...</span>
                     </>
                   ) : (
                     <>
-                      <span>Execute Pipeline (NLP, Graph & Evidence)</span>
+                      <span>Execute Full Verification Pipeline</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -383,12 +400,12 @@ export default function App() {
             {/* Decomposed & Analyzed Claims Display */}
             {analyzedClaims.length > 0 && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <h3 className="text-base font-semibold text-white flex items-center space-x-2">
                     <Layers className="h-5 w-5 text-blue-400" />
                     <span>Extracted Atomic Claims ({analyzedClaims.length})</span>
                   </h3>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setActiveTab('graph')}
                       className="text-xs px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600/30 font-medium flex items-center space-x-1.5 transition-all"
@@ -401,49 +418,53 @@ export default function App() {
                       className="text-xs px-3 py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/30 font-medium flex items-center space-x-1.5 transition-all"
                     >
                       <Search className="h-3.5 w-3.5" />
-                      <span>View Evidence & Rankings</span>
+                      <span>View Evidence</span>
                     </button>
+                    {verificationReport && (
+                      <button
+                        onClick={() => setActiveTab('report')}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/30 font-medium flex items-center space-x-1.5 transition-all shadow-sm"
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5" />
+                        <span>View Verification Report</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4">
                   {analyzedClaims.map((item, idx) => (
                     <div 
-                      key={item.claim.id} 
-                      className="bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-xl p-5 space-y-4 transition-all"
+                      key={item.claim.id || idx}
+                      className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4 shadow-sm"
                     >
-                      <div className="flex items-start justify-between border-b border-gray-800 pb-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-xs font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800/60 font-semibold">
-                              {item.claim.id}
-                            </span>
-                            <span className="text-xs px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/60">
-                              Event: {item.event.event_type}
-                            </span>
-                            {item.semantic_roles.is_passive && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/60">
-                                Passive Voice
-                              </span>
-                            )}
-                            <span className={`text-xs px-2 py-0.5 rounded font-mono ${
-                              item.attributes.polarity === 'positive' 
-                                ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/60' 
-                                : 'bg-red-950/80 text-red-400 border border-red-800/60'
-                            }`}>
-                              Polarity: {item.attributes.polarity}
-                            </span>
-                          </div>
-                          <p className="text-sm font-medium text-white pt-1">"{item.claim.text}"</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className="text-xs font-mono font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded border border-blue-500/20">
+                            {item.claim.id.toUpperCase()}
+                          </span>
+                          <span className="text-xs text-gray-400 font-mono">
+                            Event: <span className="text-indigo-400 font-semibold">{item.event.event_type}</span>
+                          </span>
                         </div>
-                        <span className="text-xs text-gray-500 font-mono">Claim #{idx + 1}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300 font-mono">
+                          Polarity: {item.attributes.polarity}
+                        </span>
                       </div>
 
+                      <div className="bg-gray-950/70 border border-gray-800/80 rounded-lg p-3">
+                        <div className="text-xs text-gray-400 mb-1">Atomic Claim Proposition:</div>
+                        <p className="text-sm font-medium text-white italic">
+                          "{item.claim.text}"
+                        </p>
+                      </div>
+
+                      {/* NLP Core Breakdown */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                         <div className="bg-gray-950/80 border border-gray-800/80 rounded-lg p-3 space-y-1.5">
                           <div className="font-semibold text-gray-300 flex items-center space-x-1.5 mb-1">
-                            <UserCheck className="h-3.5 w-3.5 text-blue-400" />
-                            <span>Core Roles (PropBank)</span>
+                            <ShieldCheck className="h-3.5 w-3.5 text-blue-400" />
+                            <span>PropBank SRL Roles</span>
                           </div>
                           <div>
                             <span className="text-gray-500">ARG0 (Agent): </span>
@@ -532,17 +553,9 @@ export default function App() {
           />
         )}
 
-        {/* Placeholders for upcoming phases */}
+        {/* Verification Report View (Phase 5, 6, 7) */}
         {activeTab === 'report' && (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center space-y-4">
-            <div className="h-12 w-12 rounded-full bg-blue-600/10 text-blue-400 flex items-center justify-center mx-auto">
-              <FileCheck2 className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-medium text-white">Verification Engine & Final Report</h3>
-            <p className="text-sm text-gray-400 max-w-md mx-auto">
-              Upcoming Phase 5 & 6: Graph Alignment, Verdict Classification (SUPPORTED, CONTRADICTED, INSUFFICIENT EVIDENCE), and Explainable Verification Report.
-            </p>
-          </div>
+          <VerificationReportView report={verificationReport} />
         )}
       </div>
     </div>

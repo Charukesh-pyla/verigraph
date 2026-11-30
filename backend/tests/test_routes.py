@@ -1,7 +1,13 @@
 """Tests for API routes including /api/analyze-claims, /api/build-graphs, and /api/retrieve-evidence."""
 import unittest
-from app.api.routes import analyze_claims, build_claim_graphs, retrieve_evidence
-from app.models.schemas import VerificationRequest, AnalyzedClaim, KnowledgeGraphData, ClaimEvidenceResult
+from app.api.routes import analyze_claims, build_claim_graphs, retrieve_evidence, verify_text
+from app.models.schemas import (
+    VerificationRequest, 
+    AnalyzedClaim, 
+    KnowledgeGraphData, 
+    ClaimEvidenceResult,
+    FullVerificationResponse,
+)
 
 
 class TestAPIRoutes(unittest.TestCase):
@@ -44,6 +50,19 @@ class TestAPIRoutes(unittest.TestCase):
         self.assertIn("Marie Curie", res.search_query)
         self.assertIn("discovered", res.search_query)
         self.assertIn("radium", res.search_query)
+
+
+    def test_verify_text_endpoint(self):
+        req = VerificationRequest(text="Marie Curie discovered radium in 1898.")
+        response = verify_text(req)
+        self.assertIsInstance(response, FullVerificationResponse)
+        self.assertEqual(response.total_claims, 1)
+        self.assertEqual(len(response.results), 1)
+        res = response.results[0]
+        self.assertEqual(res.claim_id, "claim_1")
+        self.assertIsNotNone(res.verdict)
+        self.assertIsNotNone(res.explanation)
+        self.assertIsNotNone(res.claim_graph)
 
 
 if __name__ == "__main__":

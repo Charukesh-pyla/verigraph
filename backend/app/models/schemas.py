@@ -1,5 +1,6 @@
 """Pydantic schemas for request validation, pipeline data contracts, and responses."""
 from typing import List, Optional, Dict, Any
+from enum import Enum
 from pydantic import BaseModel, Field
 
 
@@ -140,3 +141,51 @@ class ClaimEvidenceResult(BaseModel):
     sources: List[EvidenceSource] = Field(default_factory=list)
     passages_count: int
     ranked_passages: List[RankedEvidencePassage] = Field(default_factory=list)
+
+
+# -------------------------------------------------------------
+# Graph Alignment & Verification Engine Schemas (Phase 5)
+# -------------------------------------------------------------
+
+class VerificationVerdict(str, Enum):
+    SUPPORTED = "SUPPORTED"
+    CONTRADICTED = "CONTRADICTED"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT EVIDENCE"
+
+
+class GraphAlignmentResult(BaseModel):
+    claim_id: str
+    matched_components: List[str] = Field(default_factory=list, description="Labels of matched graph components.")
+    mismatched_components: List[str] = Field(default_factory=list, description="Labels of conflicting graph components.")
+    entity_match: bool = Field(False, description="Whether core actors/entities match.")
+    predicate_match: bool = Field(False, description="Whether predicate action aligns.")
+    event_type_match: bool = Field(False, description="Whether high-level event taxonomy aligns.")
+    temporal_match: Optional[bool] = Field(None, description="True if years align, False if conflict, None if absent.")
+    location_match: Optional[bool] = Field(None, description="True if location aligns, False if conflict, None if absent.")
+    polarity_match: bool = Field(True, description="Whether affirmative/negative polarity matches.")
+    alignment_score: float = Field(0.0, description="Composite semantic graph alignment score [0.0, 1.0].")
+    alignment_details: Dict[str, Any] = Field(default_factory=dict, description="Detailed component comparison.")
+
+
+class ClaimVerificationResult(BaseModel):
+    claim_id: str
+    claim_text: str
+    verdict: VerificationVerdict
+    confidence: float = Field(0.0, description="Verification confidence score [0.0, 1.0].")
+    explanation: str = Field(..., description="Deterministic explainable reasoning report.")
+    claim_graph: KnowledgeGraphData
+    evidence_graph: Optional[KnowledgeGraphData] = None
+    alignment: GraphAlignmentResult
+    top_evidence: Optional[RankedEvidencePassage] = None
+    source_url: Optional[str] = None
+    source_title: Optional[str] = None
+
+
+class FullVerificationResponse(BaseModel):
+    original_text: str
+    total_claims: int
+    supported_count: int
+    contradicted_count: int
+    insufficient_evidence_count: int
+    results: List[ClaimVerificationResult]
+    analyzed_claims: List[AnalyzedClaim] = Field(default_factory=list)
