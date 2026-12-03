@@ -1,0 +1,115 @@
+{
+  "dataset": "FEVER",
+  "split": "labeled shared-task development set",
+  "source": "https://fever.ai/download/fever/shared_task_dev.jsonl",
+  "notes": "10 multi-claim passages (25 atomic claims) mapped from FEVER labels.",
+  "label_mapping": {
+    "SUPPORTED": "SUPPORTS",
+    "CONTRADICTED": "REFUTES",
+    "INSUFFICIENT_EVIDENCE": "NOT ENOUGH INFO"
+  },
+  "passages": [
+    {
+      "id": 1,
+      "topic": "Aristotle",
+      "passage": "Aristotle stayed in Athens for a time. Aristotle attended Plato's Academy as a student. Aristotle was Alexander the Great's tutor.",
+      "atomic_claims": [
+        {"fever_id": 64721, "claim": "Aristotle stayed in Athens for a time.", "label": "SUPPORTED"},
+        {"fever_id": 22518, "claim": "Aristotle attended Plato's Academy as a student.", "label": "SUPPORTED"},
+        {"fever_id": 60458, "claim": "Aristotle was Alexander the Great's tutor.", "label": "SUPPORTED"}
+      ]
+    },
+    {
+      "id": 2,
+      "topic": "Harold Macmillan",
+      "passage": "Harold Macmillan entered politics. Harold Macmillan held the office of British prime minister. December 29, 1986 was the date of Harold Macmillan's death.",
+      "atomic_claims": [
+        {"fever_id": 21853, "claim": "Harold Macmillan entered politics.", "label": "SUPPORTED"},
+        {"fever_id": 57965, "claim": "Harold Macmillan held the office of British prime minister.", "label": "SUPPORTED"},
+        {"fever_id": 50127, "claim": "December 29, 1986 was the date of Harold Macmillan's death.", "label": "SUPPORTED"}
+      ]
+    },
+    {
+      "id": 3,
+      "topic": "Shane Black",
+      "passage": "Shane Black was born on December 16, 1961. The Nice Guys was directed by Shane Black.",
+      "atomic_claims": [
+        {"fever_id": 57339, "claim": "Shane Black was born on December 16, 1961.", "label": "SUPPORTED"},
+        {"fever_id": 84970, "claim": "The Nice Guys was directed by Shane Black.", "label": "SUPPORTED"}
+      ]
+    },
+    {
+      "id": 4,
+      "topic": "Anne Rice",
+      "passage": "Anne Rice's birthplace was New Orleans. Anne Rice spent her whole life in Brooklyn. Anne Rice resided in San Francisco.",
+      "atomic_claims": [
+        {"fever_id": 166646, "claim": "Anne Rice's birthplace was New Orleans.", "label": "SUPPORTED"},
+        {"fever_id": 166640, "claim": "Anne Rice spent her whole life in Brooklyn.", "label": "CONTRADICTED"},
+        {"fever_id": 166639, "claim": "Anne Rice resided in San Francisco.", "label": "SUPPORTED"}
+      ]
+    },
+    {
+      "id": 5,
+      "topic": "Telemundo",
+      "passage": "Telemundo broadcasts in Spanish as a television network. ESPN owns Telemundo.",
+      "atomic_claims": [
+        {"fever_id": 141348, "claim": "Telemundo broadcasts in Spanish as a television network.", "label": "SUPPORTED"},
+        {"fever_id": 141072, "claim": "ESPN owns Telemundo.", "label": "CONTRADICTED"}
+      ]
+    },
+    {
+      "id": 6,
+      "topic": "Damon Albarn",
+      "passage": "Damon Albarn put out his debut album in 2014. Damon Albarn had no involvement with Everyday Robots. Damon Albarn worked with Michael Jackson.",
+      "atomic_claims": [
+        {"fever_id": 150571, "claim": "Damon Albarn put out his debut album in 2014.", "label": "SUPPORTED"},
+        {"fever_id": 18355, "claim": "Damon Albarn had no involvement with Everyday Robots.", "label": "CONTRADICTED"},
+        {"fever_id": 42189, "claim": "Damon Albarn worked with Michael Jackson.", "label": "INSUFFICIENT_EVIDENCE"}
+      ]
+    },
+    {
+      "id": 7,
+      "topic": "Sean Penn",
+      "passage": "Sean Penn appeared in the 1982 film Fast Times at Ridgemont High. Sean Penn worked exclusively as a stage actor. Sean Penn acted in romantic comedies.",
+      "atomic_claims": [
+        {"fever_id": 114495, "claim": "Sean Penn appeared in the 1982 film Fast Times at Ridgemont High.", "label": "SUPPORTED"},
+        {"fever_id": 90809, "claim": "Sean Penn worked exclusively as a stage actor.", "label": "CONTRADICTED"},
+        {"fever_id": 127409, "claim": "Sean Penn acted in romantic comedies.", "label": "INSUFFICIENT_EVIDENCE"}
+      ]
+    },
+    {
+      "id": 8,
+      "topic": "Harold Macmillan",
+      "passage": "Harold Macmillan's birthplace was in Japan. Harold Macmillan died on December 19, 1986.",
+      "atomic_claims": [
+        {"fever_id": 119081, "claim": "Harold Macmillan's birthplace was in Japan.", "label": "CONTRADICTED"},
+        {"fever_id": 155995, "claim": "Harold Macmillan died on December 19, 1986.", "label": "CONTRADICTED"}
+      ]
+    },
+    {
+      "id": 9,
+      "topic": "Tilda Swinton",
+      "passage": "Tilda Swinton follows a vegan diet. Tilda Swinton is a dancer.",
+      "atomic_claims": [
+        {"fever_id": 194462, "claim": "Tilda Swinton follows a vegan diet.", "label": "INSUFFICIENT_EVIDENCE"},
+        {"fever_id": 194473, "claim": "Tilda Swinton is a dancer.", "label": "INSUFFICIENT_EVIDENCE"}
+      ]
+    },
+    {
+      "id": 10,
+      "topic": "Mel B",
+      "passage": "Mel B released music through Virgin Records in 2007. Mel B collaborated with Ciara.",
+      "atomic_claims": [
+        {"fever_id": 207543, "claim": "Mel B released music through Virgin Records in 2007.", "label": "SUPPORTED"},
+        {"fever_id": 207516, "claim": "Mel B collaborated with Ciara.", "label": "INSUFFICIENT_EVIDENCE"}
+      ]
+    }
+  ],
+  "totals": {
+    "passages": 10,
+    "atomic_claims": 25,
+    "SUPPORTED": 14,
+    "CONTRADICTED": 6,
+    "INSUFFICIENT_EVIDENCE": 5
+  }
+}

@@ -71,12 +71,13 @@ class PassageRanker:
                 bm25 = BM25Okapi(tokenized_passages)
                 raw_bm25 = bm25.get_scores(tokenized_query)
                 
-                # Normalize BM25 scores to [0.0, 1.0] for fair comparison
-                max_bm25 = float(np.max(raw_bm25)) if len(raw_bm25) > 0 else 0.0
-                if max_bm25 > 0.0:
-                    bm25_scores = [float(s / max_bm25) for s in raw_bm25]
-                else:
-                    bm25_scores = [0.0] * len(passages)
+                # Bounded saturation normalization: s / (s + k) in [0.0, 1.0)
+                # Prevents weak single-word overlaps from inflating to 1.0
+                bm25_k_norm = 1.0
+                bm25_scores = [
+                    float(s / (s + bm25_k_norm)) if s > 0.0 else 0.0
+                    for s in raw_bm25
+                ]
         except Exception:
             bm25_scores = [0.0] * len(passages)
 
@@ -87,8 +88,8 @@ class PassageRanker:
         for i, passage in enumerate(passages):
             t_score = round(tfidf_scores[i], 4)
             b_score = round(bm25_scores[i], 4)
-            # Combined score: 50% TF-IDF, 50% BM25
-            c_score = round(0.5 * t_score + 0.5 * b_score, 4)
+            # Combined score: 60% TF-IDF (stronger lexical precision), 40% BM25
+            c_score = round(0.60 * t_score + 0.40 * b_score, 4)
 
             ranked_items.append(
                 RankedEvidencePassage(

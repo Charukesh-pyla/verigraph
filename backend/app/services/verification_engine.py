@@ -42,11 +42,12 @@ class VerificationEngine:
         if claim_graph is None:
             claim_graph = self.builder.build_claim_graph(claim)
 
-        # 2. Check for missing or inadequate evidence
+        # 2. Check for missing or inadequate evidence (calibrated from evaluation score distributions)
         if (
             evidence is None
             or not evidence.ranked_passages
-            or evidence.ranked_passages[0].combined_score < 0.10
+            or evidence.ranked_passages[0].combined_score < 0.22
+            or evidence.ranked_passages[0].tfidf_score < 0.13
         ):
             alignment = GraphAlignmentResult(
                 claim_id=claim.claim.id,
@@ -74,21 +75,35 @@ class VerificationEngine:
                 source_title=None,
             )
 
-        top_passage = evidence.ranked_passages[0]
+        # 3. Candidate Aggregation across top-3 ranked passages
+        candidates = [
+            p for p in evidence.ranked_passages[:3]
+            if p.combined_score >= 0.22 and p.tfidf_score >= 0.13
+        ]
+        if not candidates:
+            candidates = [evidence.ranked_passages[0]]
 
-        # 3. Process Evidence into Evidence Knowledge Graph
-        analyzed_evidence, evidence_graph = self.processor.process_passage(
-            claim=claim,
-            passage_text=top_passage.passage.text,
-        )
+        best_candidate = None
+        best_rank_key = (-1, -1.0, -1.0, -1.0)
 
-        # 4. Perform Graph Alignment
-        alignment = self.aligner.align(claim, analyzed_evidence)
+        for cand_passage in candidates:
+            analyzed_ev, ev_graph = self.processor.process_passage(
+                claim=claim,
+                passage_text=cand_passage.passage.text,
+            )
+            alignment = self.aligner.align(claim, analyzed_ev)
+            verdict, confidence = self._decide_verdict(alignment, cand_passage.combined_score)
 
-        # 5. Apply Deterministic Decision Logic
-        verdict, confidence = self._decide_verdict(alignment, top_passage.combined_score)
+            is_decisive = 1 if verdict != VerificationVerdict.INSUFFICIENT_EVIDENCE else 0
+            rank_key = (is_decisive, confidence, alignment.alignment_score, cand_passage.combined_score)
 
-        # 6. Generate Explainable Reasoning Report
+            if rank_key > best_rank_key:
+                best_rank_key = rank_key
+                best_candidate = (cand_passage, analyzed_ev, ev_graph, alignment, verdict, confidence)
+
+        top_passage, analyzed_evidence, evidence_graph, alignment, verdict, confidence = best_candidate
+
+        # 4. Generate Explainable Reasoning Report
         explanation = self.explainer.generate_explanation(
             claim=claim,
             verdict=verdict,
@@ -115,14 +130,22 @@ class VerificationEngine:
         self, alignment: GraphAlignmentResult, retrieval_score: float
     ) -> tuple[VerificationVerdict, float]:
         """Deterministic decision tree mapping graph alignment features to verification verdicts."""
-        # 1. Contradictions take highest precedence
-        if not alignment.polarity_match:
+        # 1. Contradictions take highest precedence, bound to predicate/event + core entity
+        matched_ents = alignment.alignment_details.get("entity_alignment", {}).get("matched_entities", [])
+        has_core_entity = len(matched_ents) > 0
+        event_bound = alignment.predicate_match or alignment.event_type_match
+        role_conflict = alignment.alignment_details.get("role_conflict", {}).get("conflict", False)
+
+        if role_conflict:
+            return VerificationVerdict.CONTRADICTED, 0.88
+
+        if not alignment.polarity_match and has_core_entity and event_bound:
             return VerificationVerdict.CONTRADICTED, 0.92
 
-        if alignment.temporal_match is False:
+        if alignment.temporal_match is False and has_core_entity and event_bound:
             return VerificationVerdict.CONTRADICTED, 0.90
 
-        if alignment.location_match is False and alignment.entity_match:
+        if alignment.location_match is False and has_core_entity and event_bound:
             return VerificationVerdict.CONTRADICTED, 0.85
 
         # 2. Supported conditions

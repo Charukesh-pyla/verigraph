@@ -58,11 +58,31 @@ class AttributeExtractor:
         # 5. Canonical Primary Location Selection
         primary_loc = locations[0] if locations else None
 
-        # 6. Polarity and Negation Detection
+        # 6. Predicate-Scoped Polarity and Negation Detection
         polarity = "positive"
         negation_tokens = []
+        roots = [t for t in doc if t.dep_ == "ROOT"]
+        root_tok = roots[0] if roots else None
+
+        # Ignore epistemic hedging phrases ("may or may not", "whether or not")
+        has_hedging = bool(re.search(r"\b(may or may not|might or might not|whether or not)\b", sentence, re.IGNORECASE))
+
         for token in doc:
-            if token.dep_ == "neg" or token.lower_ in ["not", "never", "n't", "no", "neither", "nor", "cannot"]:
+            is_neg_word = token.dep_ == "neg" or token.lower_ in ["not", "never", "n't", "no", "neither", "nor", "cannot"]
+            if not is_neg_word:
+                continue
+
+            if has_hedging and token.lower_ == "not":
+                continue
+
+            # Scope check: negation attached to root verb, its auxiliaries, or its direct object/complement
+            in_root_scope = (
+                root_tok is None
+                or token.head == root_tok
+                or token.head.head == root_tok
+                or token.head.dep_ in ["ROOT", "aux", "auxpass", "attr", "dobj", "obj"]
+            )
+            if in_root_scope:
                 polarity = "negative"
                 negation_tokens.append(token.text)
 

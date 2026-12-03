@@ -1,0 +1,102 @@
+[
+  {
+    "passage_id": "P01",
+    "topic": "Oliver Reed",
+    "passage": "Oliver Reed was a film actor. Oliver Reed appeared in the film Gladiator. Oliver Reed was an English actor.",
+    "claims": [
+      {"claim_id": "P01_C01", "claim": "Oliver Reed was a film actor.", "label": "SUPPORTED"},
+      {"claim_id": "P01_C02", "claim": "Oliver Reed appeared in the film Gladiator.", "label": "SUPPORTED"},
+      {"claim_id": "P01_C03", "claim": "Oliver Reed was an English actor.", "label": "SUPPORTED"}
+    ]
+  },
+  {
+    "passage_id": "P02",
+    "topic": "Earth",
+    "passage": "Earth is a planet in the Solar System. Earth orbits the Sun. Earth has one natural satellite.",
+    "claims": [
+      {"claim_id": "P02_C01", "claim": "Earth is a planet in the Solar System.", "label": "SUPPORTED"},
+      {"claim_id": "P02_C02", "claim": "Earth orbits the Sun.", "label": "SUPPORTED"},
+      {"claim_id": "P02_C03", "claim": "Earth has one natural satellite.", "label": "SUPPORTED"}
+    ]
+  },
+  {
+    "passage_id": "P03",
+    "topic": "Water",
+    "passage": "Water is composed of hydrogen and oxygen. A water molecule contains two hydrogen atoms. Water freezes at zero degrees Celsius at standard atmospheric pressure.",
+    "claims": [
+      {"claim_id": "P03_C01", "claim": "Water is composed of hydrogen and oxygen.", "label": "SUPPORTED"},
+      {"claim_id": "P03_C02", "claim": "A water molecule contains two hydrogen atoms.", "label": "SUPPORTED"},
+      {"claim_id": "P03_C03", "claim": "Water freezes at zero degrees Celsius at standard atmospheric pressure.", "label": "SUPPORTED"}
+    ]
+  },
+  {
+    "passage_id": "P04",
+    "topic": "Lorelai Gilmore",
+    "passage": "Lorelai Gilmore is a fictional character in Gilmore Girls. Lorelai Gilmore's father is named Robert. Lorelai Gilmore is Rory Gilmore’s mother.",
+    "claims": [
+      {"claim_id": "P04_C01", "claim": "Lorelai Gilmore is a fictional character in Gilmore Girls.", "label": "SUPPORTED"},
+      {"claim_id": "P04_C02", "claim": "Lorelai Gilmore's father is named Robert.", "label": "CONTRADICTED"},
+      {"claim_id": "P04_C03", "claim": "Lorelai Gilmore is Rory Gilmore’s mother.", "label": "SUPPORTED"}
+    ]
+  },
+  {
+    "passage_id": "P05",
+    "topic": "The Moon",
+    "passage": "The Moon is Earth’s natural satellite. The Moon is larger than Earth. The Moon reflects sunlight.",
+    "claims": [
+      {"claim_id": "P05_C01", "claim": "The Moon is Earth’s natural satellite.", "label": "SUPPORTED"},
+      {"claim_id": "P05_C02", "claim": "The Moon is larger than Earth.", "label": "CONTRADICTED"},
+      {"claim_id": "P05_C03", "claim": "The Moon reflects sunlight.", "label": "SUPPORTED"}
+    ]
+  },
+  {
+    "passage_id": "P06",
+    "topic": "Mars",
+    "passage": "Mars is the fourth planet from the Sun. Mars has no natural satellites. Mars is the favorite planet of exactly 40 percent of astronomy teachers.",
+    "claims": [
+      {"claim_id": "P06_C01", "claim": "Mars is the fourth planet from the Sun.", "label": "SUPPORTED"},
+      {"claim_id": "P06_C02", "claim": "Mars has no natural satellites.", "label": "CONTRADICTED"},
+      {"claim_id": "P06_C03", "claim": "Mars is the favorite planet of exactly 40 percent of astronomy teachers.", "label": "NOT SUFFICIENT INFO"}
+    ]
+  },
+  {
+    "passage_id": "P07",
+    "topic": "Python",
+    "passage": "Python is a programming language. Python was created by James Gosling. Python was first tested on a computer with a blue keyboard.",
+    "claims": [
+      {"claim_id": "P07_C01", "claim": "Python is a programming language.", "label": "SUPPORTED"},
+      {"claim_id": "P07_C02", "claim": "Python was created by James Gosling.", "label": "CONTRADICTED"},
+      {"claim_id": "P07_C03", "claim": "Python was first tested on a computer with a blue keyboard.", "label": "NOT SUFFICIENT INFO"}
+    ]
+  },
+  {
+    "passage_id": "P08",
+    "topic": "Jupiter",
+    "passage": "Jupiter is the largest planet in the Solar System. Jupiter is smaller than Mercury. Jupiter is the favorite planet of exactly 12 percent of schoolchildren worldwide.",
+    "claims": [
+      {"claim_id": "P08_C01", "claim": "Jupiter is the largest planet in the Solar System.", "label": "SUPPORTED"},
+      {"claim_id": "P08_C02", "claim": "Jupiter is smaller than Mercury.", "label": "CONTRADICTED"},
+      {"claim_id": "P08_C03", "claim": "Jupiter is the favorite planet of exactly 12 percent of schoolchildren worldwide.", "label": "NOT SUFFICIENT INFO"}
+    ]
+  },
+  {
+    "passage_id": "P09",
+    "topic": "Henri Christophe",
+    "passage": "Henri Christophe became king of Haiti. Henri Christophe is recognized for building a palace in Milot. Henri Christophe was king of France.",
+    "claims": [
+      {"claim_id": "P09_C01", "claim": "Henri Christophe became king of Haiti.", "label": "SUPPORTED"},
+      {"claim_id": "P09_C02", "claim": "Henri Christophe is recognized for building a palace in Milot.", "label": "NOT SUFFICIENT INFO"},
+      {"claim_id": "P09_C03", "claim": "Henri Christophe was king of France.", "label": "CONTRADICTED"}
+    ]
+  },
+  {
+    "passage_id": "P10",
+    "topic": "The Pacific Ocean",
+    "passage": "The Pacific Ocean is the largest ocean on Earth. The Pacific Ocean is smaller than the Arctic Ocean. Exactly 500 people viewed the Pacific Ocean for the first time on January 1, 2010.",
+    "claims": [
+      {"claim_id": "P10_C01", "claim": "The Pacific Ocean is the largest ocean on Earth.", "label": "SUPPORTED"},
+      {"claim_id": "P10_C02", "claim": "The Pacific Ocean is smaller than the Arctic Ocean.", "label": "CONTRADICTED"},
+      {"claim_id": "P10_C03", "claim": "Exactly 500 people viewed the Pacific Ocean for the first time on January 1, 2010.", "label": "NOT SUFFICIENT INFO"}
+    ]
+  }
+]

@@ -75,9 +75,9 @@ class SRLService:
             if direct_objs:
                 patient = self._get_subtree_span(direct_objs[0])
                 raw_args["ARG1"] = patient
-            elif predicate_token.dep_ == "ROOT" and any(t.dep_ == "attr" for t in predicate_token.children):
-                # Copular verb attribute (e.g. "She was a physicist")
-                attrs = [t for t in predicate_token.children if t.dep_ == "attr"]
+            elif any(t.dep_ in ["attr", "acomp"] for t in predicate_token.children):
+                # Copular verb attribute or adjectival complement (e.g. "She was a physicist", "He is vegan")
+                attrs = [t for t in predicate_token.children if t.dep_ in ["attr", "acomp"]]
                 patient = self._get_subtree_span(attrs[0])
                 raw_args["ARG1"] = patient
 
@@ -158,4 +158,4 @@ class SRLService:
         # Exclude trailing commas or periods
         while subtree_tokens and subtree_tokens[-1].pos_ == "PUNCT":
             subtree_tokens.pop()
-        return " ".join(t.text for t in subtree_tokens).strip()
+        return "".join(t.text_with_ws for t in subtree_tokens).strip()

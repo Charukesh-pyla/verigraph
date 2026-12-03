@@ -59,10 +59,10 @@ class ClaimDecomposer:
             return [sent.text.strip()]
         root_verb = root[0]
 
-        # Check for coordinated verbs (e.g., "discovered ... and received ...")
+        # Check for coordinated verbs/auxiliaries (e.g., "discovered ... and received ...", "was ... and wrote ...")
         conj_verbs = [
             tok for tok in sent 
-            if tok.dep_ == "conj" and tok.pos_ == "VERB" and tok.head == root_verb
+            if tok.dep_ == "conj" and tok.pos_ in ["VERB", "AUX"] and tok.head == root_verb
         ]
 
         if not conj_verbs:
@@ -82,7 +82,7 @@ class ClaimDecomposer:
         # Get the full subject phrase (including determiners, compound nouns, etc.)
         subj_subtree = list(subj_token.subtree)
         subj_subtree.sort(key=lambda t: t.i)
-        subj_text = " ".join(t.text for t in subj_subtree)
+        subj_text = "".join(t.text_with_ws for t in subj_subtree).strip()
 
         clauses = []
         
@@ -94,7 +94,7 @@ class ClaimDecomposer:
             split_idx = min(split_idx, cc_tokens[0].i)
 
         first_clause_tokens = [tok for tok in sent if tok.i < split_idx and tok.text not in [",", ";"]]
-        first_clause = " ".join(tok.text for tok in first_clause_tokens).strip()
+        first_clause = "".join(tok.text_with_ws for tok in first_clause_tokens).strip()
 
         if len(first_clause.split()) >= 3:
             clauses.append(first_clause)
@@ -114,7 +114,7 @@ class ClaimDecomposer:
                 if tok.dep_ not in ["cc", "punct"] or tok.text not in ["and", "but", "yet", ",", ";"]
             ]
             
-            clause_body = " ".join(tok.text for tok in filtered_tokens).strip()
+            clause_body = "".join(tok.text_with_ws for tok in filtered_tokens).strip()
 
             if conj_subjs:
                 # Already has subject

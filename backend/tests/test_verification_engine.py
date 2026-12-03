@@ -145,6 +145,47 @@ class TestVerificationEngine(unittest.TestCase):
         self.assertIsNone(result.evidence_graph)
         self.assertIn("INSUFFICIENT EVIDENCE", result.explanation)
 
+    def test_stage_a_role_binding_contradiction(self):
+        claim_text = "ESPN owns Telemundo."
+        claim = self._analyze(claim_text)
+        evidence = self._create_mock_evidence(
+            claim.claim.id, claim_text, "Telemundo is owned by NBCUniversal.", score=0.70
+        )
+        result = self.engine.verify_claim(claim, evidence)
+        self.assertEqual(result.verdict, VerificationVerdict.CONTRADICTED)
+        self.assertTrue(result.alignment.alignment_details.get("role_conflict", {}).get("conflict"))
+
+    def test_stage_a_candidate_aggregation_and_predicate_binding(self):
+        claim_text = "Mel B released music through Virgin Records in 2007."
+        claim = self._analyze(claim_text)
+        p1 = EvidencePassage(
+            id="pass_1",
+            text="Mel B left Virgin records in July 2001.",
+            source_url="https://example.com/1",
+            source_title="Source 1",
+            word_count=8,
+        )
+        p2 = EvidencePassage(
+            id="pass_2",
+            text="Mel B released music through Virgin Records in 2007.",
+            source_url="https://example.com/2",
+            source_title="Source 2",
+            word_count=9,
+        )
+        evidence = ClaimEvidenceResult(
+            claim_id=claim.claim.id,
+            claim_text=claim_text,
+            search_query=claim_text,
+            sources_count=2,
+            passages_count=2,
+            ranked_passages=[
+                RankedEvidencePassage(passage=p1, tfidf_score=0.5, bm25_score=0.8, combined_score=0.65, rank=1),
+                RankedEvidencePassage(passage=p2, tfidf_score=0.45, bm25_score=0.75, combined_score=0.60, rank=2),
+            ],
+        )
+        result = self.engine.verify_claim(claim, evidence)
+        self.assertEqual(result.verdict, VerificationVerdict.SUPPORTED)
+
 
 if __name__ == "__main__":
     unittest.main()

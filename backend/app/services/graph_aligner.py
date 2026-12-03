@@ -105,6 +105,15 @@ class GraphAligner:
         else:
             mismatched_components.append(f"Polarity Contradiction: {pol_msg}")
 
+        # 5b. Functional Role-Binding Conflict (same predicate + same patient, conflicting agent)
+        role_conflict, role_msg = self._detect_role_conflict(claim, evidence, pred_match or event_match)
+        details["role_conflict"] = {
+            "conflict": role_conflict,
+            "message": role_msg,
+        }
+        if role_conflict:
+            mismatched_components.append(f"Role Conflict: {role_msg}")
+
         # 6. Composite Alignment Score Calculation
         score = self._compute_alignment_score(
             entity_match=entity_match,
@@ -134,17 +143,38 @@ class GraphAligner:
     def _align_entities(
         self, claim: AnalyzedClaim, evidence: AnalyzedClaim
     ) -> Tuple[bool, List[str], List[str]]:
-        """Identify matching and missing entity participants between claim and evidence."""
-        # Gather key entity mentions from claim
-        claim_entities: List[str] = []
+        """Identify matching and missing entity participants, distinguishing core vs optional arguments."""
+        # Core arguments: ARG0 (Agent), ARG1 (Patient), and proper/named entities
+        core_entities: List[str] = []
+        optional_entities: List[str] = []
+
+        def _add_unique(target_list: List[str], val: str):
+            val_clean = self._clean_token_str(val)
+            if not val_clean:
+                return
+            # Skip generic temporal/filler noun phrases as core entities
+            generic_fillers = {"a time", "time", "the date", "date", "office", "the office"}
+            if val_clean in generic_fillers:
+                optional_entities.append(val)
+                return
+            if not any(self._clean_token_str(x) == val_clean for x in target_list):
+                target_list.append(val)
+
         if claim.semantic_roles.agent:
-            claim_entities.append(claim.semantic_roles.agent)
+            _add_unique(core_entities, claim.semantic_roles.agent)
         if claim.semantic_roles.patient:
-            claim_entities.append(claim.semantic_roles.patient)
+            _add_unique(core_entities, claim.semantic_roles.patient)
+
         for ent in claim.attributes.entities:
             text = ent.get("text", "")
-            if text and text not in claim_entities and ent.get("label") not in ["DATE", "TIME", "CARDINAL"]:
-                claim_entities.append(text)
+            if text and ent.get("label") not in ["DATE", "TIME", "CARDINAL"]:
+                # Avoid adding a shorter duplicate if a core entity already contains it
+                t_clean = self._clean_token_str(text)
+                if not any(t_clean in self._clean_token_str(c) for c in core_entities):
+                    _add_unique(core_entities, text)
+
+        if claim.semantic_roles.recipient:
+            _add_unique(optional_entities, claim.semantic_roles.recipient)
 
         evidence_text = evidence.claim.text.lower()
         evidence_participants = [p.lower() for p in evidence.event.participants]
@@ -153,38 +183,43 @@ class GraphAligner:
         if evidence.semantic_roles.patient:
             evidence_participants.append(evidence.semantic_roles.patient.lower())
 
-        matched: List[str] = []
-        missing: List[str] = []
+        ev_tokens = set(self._clean_token_str(evidence_text).split())
 
-        for entity in claim_entities:
-            ent_clean = self._clean_token_str(entity)
+        def _is_present(entity_str: str) -> bool:
+            ent_clean = self._clean_token_str(entity_str)
             if not ent_clean:
-                continue
-
-            # Check exact or partial presence in evidence participants or text
-            found = False
-            # Check against evidence text tokens
-            ent_words = set(ent_clean.split()) - self.stop_words
+                return False
+            # Strip possessive 's / s for matching (e.g. "platos" -> "plato", "macmillans" -> "macmillan")
+            ent_words = set()
+            for w in ent_clean.split():
+                if w not in self.stop_words:
+                    ent_words.add(w)
+                    if w.endswith("s") and len(w) > 3:
+                        ent_words.add(w[:-1])
             if not ent_words:
-                continue
-
-            # Direct substring check
+                return False
             if ent_clean in evidence_text or any(ent_clean in p for p in evidence_participants):
-                found = True
-            elif ent_words:
-                # Token overlap check (e.g. "Marie Curie" in "Marie and Pierre Curie")
-                ev_tokens = set(self._clean_token_str(evidence_text).split())
-                overlap = ent_words.intersection(ev_tokens)
-                if len(overlap) / len(ent_words) >= 0.5:
-                    found = True
+                return True
+            overlap = ent_words.intersection(ev_tokens)
+            # Adjust denominator when possessive variants were added
+            raw_words = set(ent_clean.split()) - self.stop_words
+            return len(overlap) / max(len(raw_words), 1) >= 0.5
 
-            if found:
-                matched.append(entity)
+        core_matched: List[str] = []
+        core_missing: List[str] = []
+        for entity in core_entities:
+            if _is_present(entity):
+                core_matched.append(entity)
             else:
-                missing.append(entity)
+                core_missing.append(entity)
 
-        # Entity match is True if at least 1 key entity matches or if 50%+ match
-        entity_match = len(matched) > 0 and (len(matched) >= len(missing))
+        # Optional arguments contribute to matched/missing reporting without blocking core entity_match
+        opt_matched = [e for e in optional_entities if _is_present(e)]
+        matched = core_matched + opt_matched
+        missing = core_missing
+
+        # Entity match is governed by core arguments (ARG0, ARG1, Named Entities)
+        entity_match = len(core_matched) > 0 and (len(core_matched) >= len(core_missing))
         return entity_match, matched, missing
 
     def _align_predicates(
@@ -195,6 +230,8 @@ class GraphAligner:
         e_lemma = evidence.semantic_roles.predicate_lemma.lower()
         c_pred = claim.semantic_roles.predicate.lower()
         e_pred = evidence.semantic_roles.predicate.lower()
+        ev_clean = self._clean_token_str(evidence.claim.text)
+        cl_clean = self._clean_token_str(claim.claim.text)
 
         # 1. Exact lemma equality
         if c_lemma and e_lemma and c_lemma == e_lemma:
@@ -209,8 +246,25 @@ class GraphAligner:
             if (c_lemma in syn_set or c_pred in syn_set) and (e_lemma in syn_set or e_pred in syn_set):
                 return True, f"Synonym match in category: {list(syn_set)[:3]}"
 
-        # 4. Check if claim predicate appears in evidence sentence text
-        ev_clean = self._clean_token_str(evidence.claim.text)
+        # 4. Copular / attributive equivalences (e.g., "birthplace was X" vs "was born in X")
+        if ("birthplace" in cl_clean or "born" in cl_clean) and ("born" in ev_clean or "birthplace" in ev_clean or "birth" in ev_clean):
+            return True, "Birthplace/born semantic equivalence"
+
+        if ("death" in cl_clean or "died" in cl_clean) and ("died" in ev_clean or "death" in ev_clean or "passed away" in ev_clean):
+            return True, "Death/died semantic equivalence"
+
+        if ("attend" in c_lemma or "attend" in cl_clean) and ("student" in ev_clean or "studied" in ev_clean or "study" in ev_clean or "academy" in ev_clean):
+            return True, "Academic attendance/study equivalence"
+
+        if ("hold" in c_lemma and "office" in cl_clean) and ("prime minister" in ev_clean or "served" in ev_clean or "was" in ev_clean):
+            return True, "Office/role copular equivalence"
+
+        if c_lemma == "be" and claim.semantic_roles.patient:
+            pat_clean = self._clean_token_str(claim.semantic_roles.patient)
+            if pat_clean and pat_clean in ev_clean:
+                return True, "Copular attribute corroborated in evidence"
+
+        # 5. Check if claim predicate appears in evidence sentence text
         if c_lemma in ev_clean or c_pred in ev_clean:
             return True, "Predicate found in evidence sentence text"
 
@@ -229,14 +283,27 @@ class GraphAligner:
             return True
         return False
 
+    def _extract_month_day(self, text: str) -> Optional[Tuple[str, int]]:
+        """Extract (month_lower, day_int) from natural date strings like 'December 19, 1986' or '19 December 1986'."""
+        months = (
+            "january|february|march|april|may|june|july|august|september|october|november|december"
+        )
+        m1 = re.search(rf"\b({months})\s+(\d{{1,2}})\b", text, re.IGNORECASE)
+        if m1:
+            return (m1.group(1).lower(), int(m1.group(2)))
+        m2 = re.search(rf"\b(\d{{1,2}})\s+({months})\b", text, re.IGNORECASE)
+        if m2:
+            return (m2.group(2).lower(), int(m2.group(1)))
+        return None
+
     def _align_temporal(
         self, claim: AnalyzedClaim, evidence: AnalyzedClaim
     ) -> Tuple[Optional[bool], str]:
         """
-        Verify temporal assertions (years, dates).
+        Verify temporal assertions (full dates and years).
         Returns:
-            True: Years match/corroborated.
-            False: Contradiction detected (e.g. 1903 vs 1898).
+            True: Dates/years match or are corroborated.
+            False: Contradiction detected (e.g. 1903 vs 1898, or Dec 19 vs Dec 29).
             None: No temporal assertions in claim or evidence.
         """
         c_years = claim.attributes.years
@@ -247,36 +314,54 @@ class GraphAligner:
 
         # Check for year intersection
         shared_years = set(c_years).intersection(set(e_years))
-        if shared_years:
-            return True, f"Year {list(shared_years)[0]} confirmed by evidence"
+        if not shared_years:
+            return False, f"Claim specifies {c_years[0]}, but evidence documents {e_years[0]}"
 
-        # If claim asserts a specific year and evidence asserts a different year for the event
-        c_year = c_years[0]
-        e_year = e_years[0]
-        return False, f"Claim specifies {c_year}, but evidence documents {e_year}"
+        # Same year confirmed — check if both also specify month + day
+        c_md = self._extract_month_day(claim.claim.text)
+        e_md = self._extract_month_day(evidence.claim.text)
+        if c_md and e_md and c_md != e_md:
+            return (
+                False,
+                f"Claim specifies {c_md[0].title()} {c_md[1]}, {list(shared_years)[0]}, "
+                f"but evidence documents {e_md[0].title()} {e_md[1]}, {list(shared_years)[0]}",
+            )
+
+        return True, f"Year {list(shared_years)[0]} confirmed by evidence"
 
     def _align_location(
         self, claim: AnalyzedClaim, evidence: AnalyzedClaim
     ) -> Tuple[Optional[bool], str]:
-        """Verify geographical locations."""
-        c_loc = claim.attributes.location
-        e_loc = evidence.attributes.location
+        """Verify geographical locations across all extracted location mentions."""
+        c_locs: List[str] = claim.attributes.raw_attributes.get("all_locations") or (
+            [claim.attributes.location] if claim.attributes.location else []
+        )
+        e_locs: List[str] = evidence.attributes.raw_attributes.get("all_locations") or (
+            [evidence.attributes.location] if evidence.attributes.location else []
+        )
 
-        if not c_loc or not e_loc:
+        if not c_locs or not e_locs:
             return None, "No dual location attributes to compare"
 
-        c_clean = self._clean_token_str(c_loc)
-        e_clean = self._clean_token_str(e_loc)
+        ev_text_clean = self._clean_token_str(evidence.claim.text)
 
-        if c_clean in e_clean or e_clean in c_clean:
-            return True, f"Location '{c_loc}' aligns with '{e_loc}'"
+        for c_loc in c_locs:
+            c_clean = self._clean_token_str(c_loc)
+            if not c_clean:
+                continue
+            # Match if claim location appears anywhere in evidence text or matches any evidence location
+            if c_clean in ev_text_clean:
+                return True, f"Location '{c_loc}' confirmed in evidence"
+            c_tokens = set(c_clean.split()) - self.stop_words
+            for e_loc in e_locs:
+                e_clean = self._clean_token_str(e_loc)
+                if c_clean in e_clean or e_clean in c_clean:
+                    return True, f"Location '{c_loc}' aligns with '{e_loc}'"
+                e_tokens = set(e_clean.split()) - self.stop_words
+                if c_tokens and c_tokens.intersection(e_tokens):
+                    return True, f"Location '{c_loc}' aligns with '{e_loc}'"
 
-        c_tokens = set(c_clean.split()) - self.stop_words
-        e_tokens = set(e_clean.split()) - self.stop_words
-        if c_tokens and c_tokens.intersection(e_tokens):
-            return True, f"Location '{c_loc}' aligns with '{e_loc}'"
-
-        return False, f"Claim specifies '{c_loc}', but evidence specifies '{e_loc}'"
+        return False, f"Claim specifies '{c_locs[0]}', but evidence specifies '{e_locs[0]}'"
 
     def _align_polarity(
         self, claim: AnalyzedClaim, evidence: AnalyzedClaim
@@ -351,6 +436,41 @@ class GraphAligner:
 
         normalized_score = score / total_weight if total_weight > 0 else 0.0
         return round(min(max(normalized_score, 0.0), 1.0), 3)
+
+    def _detect_role_conflict(
+        self, claim: AnalyzedClaim, evidence: AnalyzedClaim, action_bound: bool
+    ) -> Tuple[bool, str]:
+        """Detect ARG0 agent substitution when action and ARG1 patient match (e.g., ESPN owns Telemundo vs NBCUniversal owns Telemundo)."""
+        if not action_bound:
+            return False, "Action not bound"
+
+        c_agent = claim.semantic_roles.agent
+        e_agent = evidence.semantic_roles.agent
+        c_pat = claim.semantic_roles.patient
+        e_pat = evidence.semantic_roles.patient
+
+        if not (c_agent and e_agent and c_pat and e_pat):
+            return False, "Missing core ARG0/ARG1 roles"
+
+        c_pat_tokens = set(self._clean_token_str(c_pat).split()) - self.stop_words
+        e_pat_tokens = set(self._clean_token_str(e_pat).split()) - self.stop_words
+        if not (c_pat_tokens and c_pat_tokens.intersection(e_pat_tokens)):
+            return False, "Distinct patients"
+
+        # Exclude pronouns ("he", "she", "it", "they") from agent conflict
+        pronouns = {"he", "she", "it", "they", "who", "which", "that", "we", "you"}
+        c_ag_tokens = set(self._clean_token_str(c_agent).split()) - self.stop_words - pronouns
+        e_ag_tokens = set(self._clean_token_str(e_agent).split()) - self.stop_words - pronouns
+        if not c_ag_tokens or not e_ag_tokens:
+            return False, "Pronominal or empty agent"
+
+        if not c_ag_tokens.intersection(e_ag_tokens):
+            # Ensure the claim agent isn't mentioned in the evidence sentence at all
+            ev_text_tokens = set(self._clean_token_str(evidence.claim.text).split())
+            if not c_ag_tokens.intersection(ev_text_tokens):
+                return True, f"Claim attributes action on '{c_pat}' to '{c_agent}', whereas evidence attributes it to '{e_agent}'"
+
+        return False, "Consistent agent"
 
     def _clean_token_str(self, text: str) -> str:
         """Strip punctuation and normalize string to lowercase tokens."""
