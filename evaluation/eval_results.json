@@ -1,0 +1,151 @@
+{
+  "benchmark_file": "evaluation",
+  "total_instances": 10,
+  "accuracy": 0.5,
+  "macro_f1": 0.6104,
+  "class_metrics": {
+    "SUPPORTED": {
+      "true_positives": 3,
+      "false_positives": 4,
+      "false_negatives": 1,
+      "precision": 0.4286,
+      "recall": 0.75,
+      "f1_score": 0.5455
+    },
+    "CONTRADICTED": {
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 4,
+      "precision": 0.5,
+      "recall": 0.2,
+      "f1_score": 0.2857
+    },
+    "INSUFFICIENT EVIDENCE": {
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0
+    }
+  },
+  "confusion_matrix": {
+    "SUPPORTED": {
+      "SUPPORTED": 3,
+      "CONTRADICTED": 1,
+      "INSUFFICIENT EVIDENCE": 0
+    },
+    "CONTRADICTED": {
+      "SUPPORTED": 4,
+      "CONTRADICTED": 1,
+      "INSUFFICIENT EVIDENCE": 0
+    },
+    "INSUFFICIENT EVIDENCE": {
+      "SUPPORTED": 0,
+      "CONTRADICTED": 0,
+      "INSUFFICIENT EVIDENCE": 1
+    }
+  },
+  "detailed_results": [
+    {
+      "id": "eval_01",
+      "text": "Marie Curie discovered radium in 1898 in Paris.",
+      "ground_truth": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "is_correct": true,
+      "latency_seconds": 3.722,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'Where was radium isolated? - Answers' fully corroborates this claim. Key matching components: Entity: 'Marie Curie' confirmed in evidence; Entity: 'radium' confirmed in evidence; Predicate: 'discovered' aligns with evidence 'discovered' (Exact lemma match); Event: Both characterize 'Discovery'. Temporal validation confirms the year 1898. Grounding evidence: \"0 Anonymous 1\\. [Marie Curie](https://www.answers.com/t/marie-curie), Pierre Curie and Gustave Bemont discovered radium in 1898.\""
+    },
+    {
+      "id": "eval_02",
+      "text": "Marie Curie discovered radium in 1903 in London.",
+      "ground_truth": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "is_correct": false,
+      "latency_seconds": 4.054,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'https://www.rsc.org/images/Historic%20Profile%20-%20Elements%20of%20Inspiration_tcm18-196055.pdf' fully corroborates this claim. Key matching components: Entity: 'Marie Curie' confirmed in evidence; Entity: 'radium' confirmed in evidence; Predicate: 'discovered' aligns with evidence 'pioneered' (Predicate found in evidence sentence text); Event: Both characterize 'Discovery'. Grounding evidence: \"That evening, when Pierre showed him some radium glowing blue in the dark, In short \ue06c It is 100 years since Marie Curie became the first person ever to win two Nobel prizes \ue06c Marie and her husband Pierre pioneered the study of radiactivity and discovered two new elements, radium and polonium \ue06c\""
+    },
+    {
+      "id": "eval_03",
+      "text": "Alexander Fleming invented the telephone in 1876.",
+      "ground_truth": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "is_correct": false,
+      "latency_seconds": 2.985,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'Scots gave the world the telephone (Alexander Graham Bell, 1876), television (John Logie ...' fully corroborates this claim. Key matching components: Entity: 'Alexander Fleming' confirmed in evidence; Entity: 'the telephone' confirmed in evidence; Temporal: Year 1876 confirmed by evidence; Polarity: Both affirmative/consistent. Temporal validation confirms the year 1876. Grounding evidence: \"Scots gave the world the telephone (Alexander Graham Bell, 1876), television (John Logie Baird, 1926), and penicillin (Alexander Fleming, 1928).\""
+    },
+    {
+      "id": "eval_04",
+      "text": "Neil Armstrong walked on the Moon in 1969 during the Apollo 11 mission.",
+      "ground_truth": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "is_correct": true,
+      "latency_seconds": 6.148,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'Latest News About What Year Did Neil Armstrong Walk On The Moon' fully corroborates this claim. Key matching components: Entity: 'Neil Armstrong' confirmed in evidence; Entity: 'Moon' confirmed in evidence; Predicate: 'walked' aligns with evidence 'walked' (Exact lemma match); Temporal: Year 1969 confirmed by evidence. Temporal validation confirms the year 1969. Grounding evidence: \"On The Moon Updated 2026-05-27 16:08 The year Neil Armstrong walked on the Moon is 1969.\""
+    },
+    {
+      "id": "eval_05",
+      "text": "Albert Einstein won the Nobel Prize in Literature in 1921.",
+      "ground_truth": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "is_correct": true,
+      "latency_seconds": 3.463,
+      "claims_count": 1,
+      "explanation": "CONTRADICTION DETECTED: The claim asserts an affirmative/negative proposition, whereas verified evidence from 'How Many Nobel Prizes Should Albert Einstein Have Won? \u2013 Everything Everywhere' states the direct opposite. Evidence reference: \"In his diaries, found long after his death, he wrote of the 1921 physics prize, \u201cEinstein must never receive a Nobel Prize, even if the whole world demands it.\u201d\""
+    },
+    {
+      "id": "eval_06",
+      "text": "Steve Jobs and Steve Wozniak founded Apple in 1976 in California.",
+      "ground_truth": "SUPPORTED",
+      "predicted": "CONTRADICTED",
+      "is_correct": false,
+      "latency_seconds": 3.804,
+      "claims_count": 1,
+      "explanation": "GEOGRAPHIC CONTRADICTION: The claim associates the event with 'California', whereas retrieved evidence from 'steve jobs apple founding' documents the location as 'Cupertino'. Evidence reference: \"# steve jobs apple founding Steve Jobs co-founded Apple Inc. on April 1, 1976, with Steve Wozniak and Ronald Wayne in Cupertino, California.\""
+    },
+    {
+      "id": "eval_07",
+      "text": "Marie Curie discovered penicillin in 1928.",
+      "ground_truth": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "is_correct": false,
+      "latency_seconds": 2.908,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'What contributions did Marie Curie make to Chemistry?' fully corroborates this claim. Key matching components: Entity: 'penicillin' confirmed in evidence; Predicate: 'discovered' aligns with evidence 'found' (Synonym match in category: ['detect', 'observe', 'identify']); Event: Both characterize 'Discovery'; Temporal: Year 1928 confirmed by evidence. Temporal validation confirms the year 1928. Grounding evidence: \"According to the Oxford Dictionary of National Biography: \u2018Alexander Fleming had \u2018discovered\u2019 penicillin, essentially by accident, in 1928, but he and his colleagues found that the culture extract containing penicillin was unstable and the antibiotic was impossible to isolate in a pure state, and so they effectively \u2026 ## Who discovered female penicillin?\""
+    },
+    {
+      "id": "eval_08",
+      "text": "The Atlantean crystal reactor powered the submerged metropolis until its collapse in 9600 BC.",
+      "ground_truth": "INSUFFICIENT EVIDENCE",
+      "predicted": "INSUFFICIENT EVIDENCE",
+      "is_correct": true,
+      "latency_seconds": 8.574,
+      "claims_count": 1,
+      "explanation": "INSUFFICIENT EVIDENCE: While search retrieved related documents from 'Without Evidence: Atlantis Theories, Slightly More Left of Centre - The Hemlock Cup: Socrates, Athens and the Search for the Good Life by Bettany Hughes - Video Preview | Heritage Key', the evidence does not provide decisive corroboration for the specific relational assertions. Uncorroborated elements: Entity: 'The Atlantean crystal reactor' not corroborated in evidence; Entity: 'the submerged metropolis' not corroborated in evidence; Entity: 'Atlantean' not corroborated in evidence; Entity: 'BC' not corroborated in evidence."
+    },
+    {
+      "id": "eval_09",
+      "text": "William Shakespeare wrote Hamlet and died in 1616 in Stratford-upon-Avon.",
+      "ground_truth": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "is_correct": true,
+      "latency_seconds": 8.685,
+      "claims_count": 2,
+      "explanation": "CLAIM SUPPORTED: External evidence from 'Hamlet by William Shakespeare | Time Period & Publication - Lesson | Study.com' fully corroborates this claim. Key matching components: Entity: 'William Shakespeare' confirmed in evidence; Entity: 'Hamlet' confirmed in evidence; Predicate: 'wrote' aligns with evidence 'written' (Exact lemma match); Event: Both characterize 'Creation'. Grounding evidence: \"# Hamlet by William Shakespeare | Time Period & Publication ### When was Hamlet first written and performed?\""
+    },
+    {
+      "id": "eval_10",
+      "text": "Astronauts landed on Mars in 1999 during the Ares expedition.",
+      "ground_truth": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "is_correct": false,
+      "latency_seconds": 4.317,
+      "claims_count": 1,
+      "explanation": "CLAIM SUPPORTED: External evidence from '1999 Chronology - Encyclopedia Astronautica' fully corroborates this claim. Key matching components: Entity: 'Mars' confirmed in evidence; Predicate: 'landed' aligns with evidence 'was' (Predicate found in evidence sentence text); Temporal: Year 1999 confirmed by evidence; Location: Location 'Mars' aligns with 'Mars'. Temporal validation confirms the year 1999. Grounding evidence: \"Mars Polar Lander was to land near the south pole of Mars on December 3, 1999, and conduct conduct a three month mission, trenching near its landing site and testing for the presense of frozen water and carbon dioxide.\""
+    }
+  ]
+}

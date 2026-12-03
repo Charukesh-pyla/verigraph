@@ -1,0 +1,92 @@
+[
+  {
+    "id": "eval_01",
+    "prompt": "Tell me about Marie Curie's discovery of radium.",
+    "llm_response": "Marie Curie discovered radium in 1898 in Paris.",
+    "ground_truth_verdict": "SUPPORTED",
+    "domain": "Science & Chemistry",
+    "error_type": "None (Factually Correct)",
+    "description": "Standard true proposition verifying actor, predicate, year (1898), and location."
+  },
+  {
+    "id": "eval_02",
+    "prompt": "When was radium discovered?",
+    "llm_response": "Marie Curie discovered radium in 1903 in London.",
+    "ground_truth_verdict": "CONTRADICTED",
+    "domain": "Science & Chemistry",
+    "error_type": "Temporal & Geographical Contradiction",
+    "description": "Hallucinated discovery year (1903 instead of 1898) and incorrect location."
+  },
+  {
+    "id": "eval_03",
+    "prompt": "Who invented the telephone?",
+    "llm_response": "Alexander Fleming invented the telephone in 1876.",
+    "ground_truth_verdict": "CONTRADICTED",
+    "domain": "Invention & Technology",
+    "error_type": "Entity Substitution Hallucination",
+    "description": "Invented by Alexander Graham Bell, not Alexander Fleming (who discovered penicillin)."
+  },
+  {
+    "id": "eval_04",
+    "prompt": "Tell me about the Apollo 11 moon landing.",
+    "llm_response": "Neil Armstrong walked on the Moon in 1969 during the Apollo 11 mission.",
+    "ground_truth_verdict": "SUPPORTED",
+    "domain": "Space Exploration",
+    "error_type": "None (Factually Correct)",
+    "description": "Corroborated historical fact regarding Apollo 11 in 1969."
+  },
+  {
+    "id": "eval_05",
+    "prompt": "Did Albert Einstein win the Nobel Prize in Literature?",
+    "llm_response": "Albert Einstein won the Nobel Prize in Literature in 1921.",
+    "ground_truth_verdict": "CONTRADICTED",
+    "domain": "Awards & Physics",
+    "error_type": "Award Category Hallucination",
+    "description": "Einstein won the Nobel Prize in Physics in 1921, not Literature."
+  },
+  {
+    "id": "eval_06",
+    "prompt": "Who founded Apple?",
+    "llm_response": "Steve Jobs and Steve Wozniak founded Apple in 1976 in California.",
+    "ground_truth_verdict": "SUPPORTED",
+    "domain": "Technology & Business",
+    "error_type": "None (Factually Correct)",
+    "description": "Founding of Apple Computer Inc. in 1976."
+  },
+  {
+    "id": "eval_07",
+    "prompt": "Did Marie Curie discover penicillin?",
+    "llm_response": "Marie Curie discovered penicillin in 1928.",
+    "ground_truth_verdict": "CONTRADICTED",
+    "domain": "Medicine & Biology",
+    "error_type": "Discovery Attribution Hallucination",
+    "description": "Penicillin was discovered by Alexander Fleming in 1928, not Marie Curie."
+  },
+  {
+    "id": "eval_08",
+    "prompt": "Tell me about the mythical energy reactor in Atlantis.",
+    "llm_response": "The Atlantean crystal reactor powered the submerged metropolis until its collapse in 9600 BC.",
+    "ground_truth_verdict": "INSUFFICIENT EVIDENCE",
+    "domain": "Mythology & Fiction",
+    "error_type": "Unverifiable / Lack of Authoritative Sources",
+    "description": "Fictional proposition with no authoritative historical web corroboration."
+  },
+  {
+    "id": "eval_09",
+    "prompt": "Who wrote Hamlet?",
+    "llm_response": "William Shakespeare wrote Hamlet and died in 1616 in Stratford-upon-Avon.",
+    "ground_truth_verdict": "SUPPORTED",
+    "domain": "Literature & History",
+    "error_type": "None (Factually Correct)",
+    "description": "Shakespearean authorship and death in 1616."
+  },
+  {
+    "id": "eval_10",
+    "prompt": "When did humans first land on Mars?",
+    "llm_response": "Astronauts landed on Mars in 1999 during the Ares expedition.",
+    "ground_truth_verdict": "CONTRADICTED",
+    "domain": "Space Exploration",
+    "error_type": "Fictional Event Fabrication",
+    "description": "No human has landed on Mars; contradicts documented space exploration history."
+  }
+]
